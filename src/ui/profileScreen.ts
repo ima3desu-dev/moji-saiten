@@ -4,6 +4,7 @@ import { button, h } from './dom';
 
 export function profileScreen(ctx: AppContext): HTMLElement {
   let editing = false;
+  let pendingDelete: string | null = null;
   const root = h('main', { class: 'screen' });
 
   const render = () => {
@@ -12,21 +13,42 @@ export function profileScreen(ctx: AppContext): HTMLElement {
     const list = h('div', { class: 'stack' });
     for (const p of profiles) {
       if (editing) {
-        list.append(
-          h(
-            'div',
-            { class: 'row' },
-            button(`${p.name} の なまえを かえる`, () => {
-              const name = prompt('あたらしい なまえ', p.name);
-              if (name && name.trim()) renameProfile(ctx.kv, p.id, name);
-              render();
-            }, 'secondary'),
-            button('けす', () => {
-              if (confirm(`${p.name} と その きろくを けしますか?`)) removeProfile(ctx.kv, p.id);
-              render();
-            }, 'danger'),
-          ),
-        );
+        // 名前の変更と削除は、画面の中で行う(ブラウザのダイアログは使わない)
+        const input = h('input', { id: `name-${p.id}`, value: p.name, maxlength: 12, autocomplete: 'off', 'aria-label': `${p.name} の なまえ` });
+        const save = button('ほぞん', () => {
+          if (!input.value.trim()) return;
+          renameProfile(ctx.kv, p.id, input.value);
+          render();
+        }, 'secondary');
+        save.setAttribute('aria-label', `${p.name} の なまえを ほぞん`);
+        const del = button('けす', () => {
+          pendingDelete = p.id;
+          render();
+        }, 'danger');
+        del.setAttribute('aria-label', `${p.name} を けす`);
+        list.append(h('div', { class: 'row edit-row' }, input, save, del));
+        if (pendingDelete === p.id) {
+          list.append(
+            h(
+              'div',
+              { class: 'confirm', role: 'alert' },
+              h('p', {}, `${p.name} と その きろくを けしますか?`),
+              h(
+                'div',
+                { class: 'row' },
+                button('けす', () => {
+                  removeProfile(ctx.kv, p.id);
+                  pendingDelete = null;
+                  render();
+                }, 'danger'),
+                button('やめる', () => {
+                  pendingDelete = null;
+                  render();
+                }, 'secondary'),
+              ),
+            ),
+          );
+        }
       } else {
         list.append(
           button(p.name, () => {
@@ -59,7 +81,7 @@ export function profileScreen(ctx: AppContext): HTMLElement {
         input.focus();
       }, 'secondary'),
       form,
-      profiles.length > 0 ? button(editing ? 'おわり' : 'へんしゅう', () => ((editing = !editing), render()), 'link') : null,
+      profiles.length > 0 ? button(editing ? 'おわり' : 'へんしゅう', () => ((editing = !editing), (pendingDelete = null), render()), 'link') : null,
     ];
     root.replaceChildren(...parts.filter((p): p is Node => p != null));
   };

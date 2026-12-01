@@ -1,4 +1,5 @@
 import { readSheetId, extractCells } from '../../src/reader/readSheet';
+import { SHEET_PX_PER_MM } from '../../src/reader/detectSheet';
 import { detectSheet } from '../../src/reader/detectSheet';
 import { PRACTICE_SETS, getSet } from '../../src/data/sets';
 import { renderSheetSvg } from '../../src/sheet/renderSheet';
@@ -7,7 +8,7 @@ import { inkCount } from '../../src/core/image';
 import { rasterizeSvg } from '../helpers/canvasNode';
 import { fillSheet, simulatePhoto } from '../helpers/synth';
 
-const K = 4;
+const K = SHEET_PX_PER_MM;
 
 test('reads_id_from_rendered_sheet', () => {
   for (const set of PRACTICE_SETS) expect(readSheetId(rasterizeSvg(renderSheetSvg(set), K))).toBe(set.id);

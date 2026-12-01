@@ -198,3 +198,36 @@ export function grayToRgba(img: GrayImage): Uint8ClampedArray {
   }
   return out;
 }
+
+/** 鉛筆の線(マス内の割合座標 0..1)。細い線・薄い線を作るため */
+export interface PencilLines {
+  lines: [number, number, number, number][];
+  widthMm: number;
+  gray: number;
+}
+
+/** 用紙SVGをラスタ化し、練習マスに細い鉛筆の線を書き込む */
+export function fillSheetLines(
+  set: PracticeSet,
+  writing: (row: number, attempt: number) => PencilLines | null,
+  pxPerMm = 6,
+): GrayImage {
+  const { canvas, ctx } = svgCanvas(renderSheetSvg(set), pxPerMm);
+  set.chars.forEach((_, row) => {
+    for (let a = 0; a < 4; a++) {
+      const w = writing(row, a);
+      if (!w) continue;
+      const r = cellRect(row, a + 1);
+      ctx.strokeStyle = `rgb(${w.gray},${w.gray},${w.gray})`;
+      ctx.lineWidth = w.widthMm * pxPerMm;
+      ctx.lineCap = 'round';
+      for (const [x1, y1, x2, y2] of w.lines) {
+        ctx.beginPath();
+        ctx.moveTo((r.x + x1 * r.w) * pxPerMm, (r.y + y1 * r.h) * pxPerMm);
+        ctx.lineTo((r.x + x2 * r.w) * pxPerMm, (r.y + y2 * r.h) * pxPerMm);
+        ctx.stroke();
+      }
+    }
+  });
+  return rgbaToGray(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+}

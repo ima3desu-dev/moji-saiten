@@ -1,4 +1,4 @@
-import { detectSheet, SHEET_PX_PER_MM } from '../../src/reader/detectSheet';
+import { detectSheet, SHEET_PX_PER_MM, SHEET_W, SHEET_H } from '../../src/reader/detectSheet';
 import type { GrayImage } from '../../src/core/image';
 import { MARKER_CENTERS } from '../../src/sheet/layout';
 import { photo } from './fixtures';
@@ -7,13 +7,14 @@ const px = (img: GrayImage, x: number, y: number) => img.data[Math.round(y) * im
 
 /** 左上は中抜き(中心が白・周りが黒)、右下は塗りつぶし、の位置に来ているか */
 function expectOriented(sheet: GrayImage) {
-  expect(sheet.width).toBe(840);
-  expect(sheet.height).toBe(1188);
+  expect(sheet.width).toBe(SHEET_W);
+  expect(sheet.height).toBe(SHEET_H);
   const k = SHEET_PX_PER_MM;
   const tl = { x: MARKER_CENTERS.tl.x * k, y: MARKER_CENTERS.tl.y * k };
   const br = { x: MARKER_CENTERS.br.x * k, y: MARKER_CENTERS.br.y * k };
   expect(px(sheet, tl.x, tl.y)).toBeGreaterThan(150);
-  for (const [dx, dy] of [[-15, 0], [15, 0], [0, -15], [0, 15]]) expect(px(sheet, tl.x + dx, tl.y + dy)).toBeLessThan(100);
+  const o = 3.7 * k; // 輪の部分(中心から 2.5〜5mm)
+  for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o]]) expect(px(sheet, tl.x + dx, tl.y + dy)).toBeLessThan(100);
   expect(px(sheet, br.x, br.y)).toBeLessThan(100);
 }
 
@@ -57,6 +58,18 @@ test('missing_corner_fails', async () => {
 
 test('blurry_fails', async () => {
   const p = photo({ blur: 8 });
+  const r = await detectSheet(p.rgba, p.width, p.height);
+  expect(r).toEqual({ ok: false, reason: 'too_blurry' });
+});
+
+test('soft_clean_photo_accepted', async () => {
+  // ノイズの少ない、少しだけやわらかい写真(スマホのノイズ除去後に多い)は受け付ける
+  expectOriented(await ok(photo({ blur: 2, noise: 0 })));
+});
+
+test('blurry_noisy_photo_rejected', async () => {
+  // ノイズが多くても、ぼやけていれば撮り直してもらう
+  const p = photo({ blur: 5, noise: 0.08 });
   const r = await detectSheet(p.rgba, p.width, p.height);
   expect(r).toEqual({ ok: false, reason: 'too_blurry' });
 });

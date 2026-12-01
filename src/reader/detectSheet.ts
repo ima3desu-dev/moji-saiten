@@ -1,10 +1,11 @@
 import type { GrayImage } from '../core/image';
-import { MARKER_CENTERS, PAGE } from '../sheet/layout';
+import { MARKER, MARKER_CENTERS, PAGE } from '../sheet/layout';
 import { READER_CONFIG as C } from './config';
 import { loadCv, type CV } from './cv';
 
 export type DetectFailure = 'markers_not_found' | 'too_blurry' | 'too_small';
-export const SHEET_PX_PER_MM = 4;
+/** 補正後の用紙の解像度。細い鉛筆の線を残すため 8px/mm(1680×2376) */
+export const SHEET_PX_PER_MM = 8;
 export const SHEET_W = PAGE.w * SHEET_PX_PER_MM;
 export const SHEET_H = PAGE.h * SHEET_PX_PER_MM;
 
@@ -17,7 +18,7 @@ interface Candidate {
 
 export type DetectResult = { ok: true; sheet: GrayImage } | { ok: false; reason: DetectFailure };
 
-/** 写真から用紙を見つけ、向きとゆがみを直した 840×1188 の濃淡画像を返す */
+/** 写真から用紙を見つけ、向きとゆがみを直した濃淡画像(SHEET_W×SHEET_H)を返す */
 export async function detectSheet(rgba: Uint8ClampedArray, w: number, h: number): Promise<DetectResult> {
   const cv = await loadCv();
   const mats: { delete(): void }[] = [];
@@ -53,11 +54,55 @@ export async function detectSheet(rgba: Uint8ClampedArray, w: number, h: number)
     const warped = keep(new cv.Mat());
     cv.warpPerspective(gray, warped, M, new cv.Size(SHEET_W, SHEET_H), cv.INTER_AREA, cv.BORDER_REPLICATE);
 
-    if (sharpness(cv, warped, keep) < C.minSharpness) return { ok: false, reason: 'too_blurry' };
-    return { ok: true, sheet: { width: SHEET_W, height: SHEET_H, data: new Uint8Array(warped.data) } };
+    const sheet = { width: SHEET_W, height: SHEET_H, data: new Uint8Array(warped.data) };
+    if (edgeWidthMm(sheet) > C.maxEdgeWidthMm) return { ok: false, reason: 'too_blurry' };
+    return { ok: true, sheet };
   } finally {
     for (const m of mats) m.delete();
   }
+}
+
+/**
+ * ぼやけ具合: 印刷された黒いマークの縁が、白から黒に変わるまでの幅(mm)。
+ * 紙の白い部分のノイズには左右されない。4つのマークの外側の縁を、何本かの線で測った中央値。
+ */
+export function edgeWidthMm(sheet: GrayImage): number {
+  const K = SHEET_PX_PER_MM;
+  const half = (MARKER.size / 2) * K;
+  const reach = 2.5 * K; // 縁の内外 2.5mm を見る
+  const widths: number[] = [];
+  const at = (x: number, y: number) => sheet.data[Math.round(y) * sheet.width + Math.round(x)];
+  for (const c of Object.values(MARKER_CENTERS)) {
+    const cx = c.x * K;
+    const cy = c.y * K;
+    for (const off of [-0.25, 0, 0.25]) {
+      const o = off * half * 2;
+      // 左・右・上・下の縁を、外 → 内の向きに測る
+      const dirs: [number, number, number, number][] = [
+        [cx - half - reach, cy + o, 1, 0],
+        [cx + half + reach, cy + o, -1, 0],
+        [cx + o, cy - half - reach, 0, 1],
+        [cx + o, cy + half + reach, 0, -1],
+      ];
+      for (const [x0, y0, dx, dy] of dirs) {
+        const n = Math.round(2 * reach);
+        const prof: number[] = [];
+        for (let i = 0; i <= n; i++) prof.push(at(x0 + dx * i, y0 + dy * i));
+        const hi = Math.max(...prof.slice(0, Math.round(reach * 0.6)));
+        const lo = Math.min(...prof.slice(Math.round(n - reach * 0.6)));
+        if (hi - lo < 60) continue;
+        const cross = (f: number) => {
+          const t = hi - f * (hi - lo);
+          for (let i = 1; i <= n; i++) if (prof[i] <= t) return i - 1 + (prof[i - 1] - t) / Math.max(1e-6, prof[i - 1] - prof[i]);
+          return n;
+        };
+        widths.push((cross(0.8) - cross(0.2)) / K);
+      }
+    }
+  }
+  if (widths.length === 0) return Infinity;
+  widths.sort((a, b) => a - b);
+  return widths[widths.length >> 1];
 }
 
 function findMarkerCandidates(cv: CV, gray: CV, keep: <T extends { delete(): void }>(m: T) => T): Candidate[] {

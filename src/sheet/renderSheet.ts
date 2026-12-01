@@ -5,6 +5,12 @@ import { encodeSheetId } from './sheetId';
 export const MODEL_SCALE = 0.75; // お手本の字はマスの75%
 export const PRACTICE_COLS = 4;
 const GUIDE = '#c8c8c8';
+/**
+ * マス中央の十字の補助線は、小さな点の並びにする。
+ * 読み取りでは小さな点は「ごみ」として消えるので、補助線の上に書いた鉛筆の線を消さずに済む。
+ */
+const DOT_GAP = 1.6;
+const DOTS = `stroke="#bdbdbd" stroke-width="0.35" stroke-linecap="round" stroke-dasharray="0 ${DOT_GAP}"`;
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -49,8 +55,8 @@ export function renderSheetSvg(set: PracticeSet, fontFamily = 'Klee One'): strin
       const cy = r.y + r.h / 2;
       parts.push(
         `<g data-role="practice"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="${GUIDE}" stroke-width="0.3"/>` +
-          `<line x1="${cx}" y1="${r.y}" x2="${cx}" y2="${r.y + r.h}" stroke="${GUIDE}" stroke-width="0.2" stroke-dasharray="1 1"/>` +
-          `<line x1="${r.x}" y1="${cy}" x2="${r.x + r.w}" y2="${cy}" stroke="${GUIDE}" stroke-width="0.2" stroke-dasharray="1 1"/></g>`,
+          `<line x1="${cx}" y1="${r.y + DOT_GAP}" x2="${cx}" y2="${r.y + r.h - DOT_GAP / 2}" ${DOTS}/>` +
+          `<line x1="${r.x + DOT_GAP}" y1="${cy}" x2="${r.x + r.w - DOT_GAP / 2}" y2="${cy}" ${DOTS}/></g>`,
       );
     }
   });

@@ -29,9 +29,14 @@ export function readSheetId(sheet: GrayImage): number | null {
   return decodeSheetId(bits);
 }
 
-/** 練習マスを切り出し、補助線を消して2値化する */
+/**
+ * 練習マスを切り出して2値化する。
+ * しきい値はマスごとに、背景の明るさとノイズの大きさから決める(薄い鉛筆の線も拾うため)。
+ * 中央の補助線は小さな点の並びなので、小さな塊を消す処理で一緒に消える。
+ */
 export function extractCells(sheet: GrayImage, charCount: number): CellImage[] {
   const norm = normalizeBackground(sheet);
+  const minPx = Math.round(C.minComponentMm2 * K * K);
   const out: CellImage[] = [];
   for (let row = 0; row < charCount; row++) {
     for (let attempt = 0; attempt < PRACTICE_COLS; attempt++) {
@@ -39,69 +44,62 @@ export function extractCells(sheet: GrayImage, charCount: number): CellImage[] {
       const inset = C.cellInsetMm;
       const size = Math.round((r.w - 2 * inset) * K);
       const g = crop(norm, { x: (r.x + inset) * K, y: (r.y + inset) * K, w: size, h: size });
+      const t = inkThreshold(g);
       let ink: BinaryImage = { width: g.width, height: g.height, data: new Uint8Array(g.data.length) };
-      for (let i = 0; i < g.data.length; i++) ink.data[i] = g.data[i] < C.inkThreshold ? 1 : 0;
-      removeGuides(ink, g, ((r.w / 2 - inset) * K) | 0);
-      ink = removeSmallComponents(ink, C.minComponentPx);
+      for (let i = 0; i < g.data.length; i++) ink.data[i] = g.data[i] < t ? 1 : 0;
+      ink = removeSmallComponents(ink, minPx);
       out.push({ row, attempt, ink, empty: inkCount(ink) / ink.data.length < C.emptyInkRatio });
     }
   }
   return out;
 }
 
-/**
- * マス中央の十字の補助線(既知の位置)に沿った、細くて薄いランだけを消す。
- * 濃い線は鉛筆の線として残す(補助線の上に書いた細い線を消さないため)。
- */
-function removeGuides(b: BinaryImage, g: GrayImage, center: number) {
-  const { width: w, height: h, data } = b;
-  const light = (from: number, to: number, stride: number, base: number) => {
-    for (let i = from; i <= to; i++) if (g.data[base + i * stride] < C.guideMinGray) return false;
-    return true;
+/** マスの背景(中央値)とノイズ(MAD)から、インクのしきい値を決める */
+export function inkThreshold(g: GrayImage): number {
+  const hist = new Array<number>(256).fill(0);
+  for (const v of g.data) hist[v]++;
+  const pct = (p: number) => {
+    let acc = 0;
+    for (let v = 0; v < 256; v++) if ((acc += hist[v]) >= p * g.data.length) return v;
+    return 255;
   };
-  const band = Math.ceil(C.guideBandMm * K);
-  const maxW = C.guideMaxWidthPx;
-  // 縦の補助線: 各行で、帯にかかる横ランが細ければ消す
-  for (let y = 0; y < h; y++) {
-    let x = Math.max(0, center - band);
-    while (x <= Math.min(w - 1, center + band)) {
-      if (!data[y * w + x]) {
-        x++;
-        continue;
-      }
-      let a = x;
-      while (a > 0 && data[y * w + a - 1]) a--;
-      let e = x;
-      while (e < w - 1 && data[y * w + e + 1]) e++;
-      if (e - a + 1 <= maxW && light(a, e, 1, y * w)) for (let i = a; i <= e; i++) data[y * w + i] = 0;
-      x = e + 1;
-    }
-  }
-  // 横の補助線: 各列で、帯にかかる縦ランが細ければ消す
-  for (let x = 0; x < w; x++) {
-    let y = Math.max(0, center - band);
-    while (y <= Math.min(h - 1, center + band)) {
-      if (!data[y * w + x]) {
-        y++;
-        continue;
-      }
-      let a = y;
-      while (a > 0 && data[(a - 1) * w + x]) a--;
-      let e = y;
-      while (e < h - 1 && data[(e + 1) * w + x]) e++;
-      if (e - a + 1 <= maxW && light(a, e, w, x)) for (let i = a; i <= e; i++) data[i * w + x] = 0;
-      y = e + 1;
-    }
-  }
+  const median = pct(0.5);
+  // 背景側(中央値より明るい側)の広がりからノイズを見積もる(インクの影響を受けにくい)
+  const noise = Math.max(0, pct(0.84) - median, median - pct(0.3));
+  return Math.min(C.inkThresholdMax, median - Math.max(C.minContrast, C.noiseK * noise));
 }
 
-/** 明るさむらを取る: 背景(インクを消してぼかしたもの)で割って 255 に揃える */
+/** 明るさむらを取る: 背景(インクを消してぼかしたもの)で割って 255 に揃える。背景は低い解像度で求める */
 export function normalizeBackground(img: GrayImage): GrayImage {
   const { width: w, height: h } = img;
-  const bg = maxFilter(img.data, w, h, C.bgMaxRadius);
-  boxBlur(bg, w, h, C.bgBlurRadius);
+  const sc = C.bgScale;
+  const sw = Math.ceil(w / sc);
+  const sh = Math.ceil(h / sc);
+  // ブロックごとの最大値で縮小(細いインクは消える)
+  const small = new Uint8Array(sw * sh);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = ((y / sc) | 0) * sw + ((x / sc) | 0);
+      if (img.data[y * w + x] > small[i]) small[i] = img.data[y * w + x];
+    }
+  const bg = maxFilter(small, sw, sh, Math.max(1, Math.round((C.bgMaxRadiusMm * K) / sc)));
+  boxBlur(bg, sw, sh, Math.max(1, Math.round((C.bgBlurRadiusMm * K) / sc)));
   const out = new Uint8Array(w * h);
-  for (let i = 0; i < out.length; i++) out[i] = Math.min(255, Math.round((img.data[i] / Math.max(1, bg[i])) * 255));
+  for (let y = 0; y < h; y++) {
+    const fy = Math.min(sh - 1, Math.max(0, (y + 0.5) / sc - 0.5));
+    const y0 = fy | 0;
+    const y1 = Math.min(sh - 1, y0 + 1);
+    const ty = fy - y0;
+    for (let x = 0; x < w; x++) {
+      const fx = Math.min(sw - 1, Math.max(0, (x + 0.5) / sc - 0.5));
+      const x0 = fx | 0;
+      const x1 = Math.min(sw - 1, x0 + 1);
+      const tx = fx - x0;
+      const b =
+        (bg[y0 * sw + x0] * (1 - tx) + bg[y0 * sw + x1] * tx) * (1 - ty) + (bg[y1 * sw + x0] * (1 - tx) + bg[y1 * sw + x1] * tx) * ty;
+      out[y * w + x] = Math.min(255, Math.round((img.data[y * w + x] / Math.max(1, b)) * 255));
+    }
+  }
   return { width: w, height: h, data: out };
 }
 

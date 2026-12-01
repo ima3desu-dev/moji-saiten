@@ -14,7 +14,8 @@ test('model_font_scores_high', async () => {
   const low: string[] = [];
   for (const ch of ALL_CHARS) {
     const r = await score(ch, { char: ch });
-    if (r.total < 85) low.push(`${ch}:${r.total}`);
+    // 設計書 5.8: ていねいな字は 80〜90点台
+    if (r.total < 80) low.push(`${ch}:${r.total}`);
   }
   expect(low).toEqual([]);
 }, 120000);
@@ -31,10 +32,11 @@ test('big_char_advises_smaller', async () => {
 });
 
 test('offset_advises_direction', async () => {
-  expect((await score('木', { char: '木', dx: 0.2, scale: 0.8 })).advice).toBe('right');
-  expect((await score('木', { char: '木', dx: -0.2, scale: 0.8 })).advice).toBe('left');
-  expect((await score('木', { char: '木', dy: 0.2, scale: 0.8 })).advice).toBe('down');
-  expect((await score('木', { char: '木', dy: -0.2, scale: 0.8 })).advice).toBe('up');
+  // マスからはみ出して切れない範囲でずらす(はみ出すと大きさも変わってしまう)
+  expect((await score('木', { char: '木', dx: 0.15, scale: 0.8 })).advice).toBe('right');
+  expect((await score('木', { char: '木', dx: -0.15, scale: 0.8 })).advice).toBe('left');
+  expect((await score('木', { char: '木', dy: 0.15, scale: 0.8 })).advice).toBe('down');
+  expect((await score('木', { char: '木', dy: -0.15, scale: 0.8 })).advice).toBe('up');
 });
 
 test('stretched_advises_taller_or_wider', async () => {

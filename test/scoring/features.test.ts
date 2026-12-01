@@ -64,3 +64,11 @@ test('project_keeps_thin_lines_and_applies_aspect', () => {
   for (let x = 0; x < 64; x++) n += p.data[32 * 64 + x] | p.data[33 * 64 + x] | p.data[31 * 64 + x];
   expect(n).toBe(64);
 });
+
+import { dilate } from '../../src/scoring/features';
+test('dilate_grows_by_radius', () => {
+  const b = createBinary(20, 20);
+  b.data[10 * 20 + 10] = 1;
+  const d = dilate(b, 2);
+  expect(boundingBox(d)).toEqual({ x: 8, y: 8, w: 5, h: 5 });
+});

@@ -1,5 +1,7 @@
 /** 採点の換算式としきい値。点数の感覚を変えたいときはここだけを直す。 */
 export const DEFAULT_CONFIG = {
+  /** 大きさ・バランスを測るときにそろえる線の太さ(mm) */
+  featureStrokeMm: 1.0,
   /** 形の比較に使う正規化サイズ(px) */
   normSize: 64,
   /** 細線同士の chamfer 距離: shapeD0 以下で満点、shapeD1 以上で0点 */
@@ -15,7 +17,9 @@ export const DEFAULT_CONFIG = {
   sizeWeight: 15,
   posWeight: 10,
   /** バランス: 縦横比 |ln比| が ln(aspectTol) で減点最大 */
-  aspectTol: 1.35,
+  aspectTol: 1.28,
+  /** 縦横比を比べるとき両辺に足す長さ(マス幅に対する割合) */
+  aspectPad: 0.25,
   /** バランス: 4分割のインク割合の差(L1)が quadTol で減点最大 */
   quadTol: 0.5,
   aspectWeight: 15,

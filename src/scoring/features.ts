@@ -175,3 +175,21 @@ export function projectToBox(b: BinaryImage, frame: Rect, size: number, aspect: 
     }
   return out;
 }
+
+/** 正方形の近傍で太らせる(半径 r) */
+export function dilate(b: BinaryImage, r: number): BinaryImage {
+  const { width: w, height: h } = b;
+  const tmp = new Uint8Array(w * h);
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!b.data[y * w + x]) continue;
+      for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) tmp[y * w + k] = 1;
+    }
+  for (let x = 0; x < w; x++)
+    for (let y = 0; y < h; y++) {
+      if (!tmp[y * w + x]) continue;
+      for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) out[k * w + x] = 1;
+    }
+  return { width: w, height: h, data: out };
+}

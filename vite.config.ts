@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+// mode 'artifact': claude.ai のページとして公開する版(service worker を使えないので PWA なし)
+export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [
+  plugins: mode === 'artifact' ? [] : [
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
@@ -28,4 +29,4 @@ export default defineConfig({
       },
     }),
   ],
-});
+}));

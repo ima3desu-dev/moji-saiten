@@ -18,7 +18,11 @@ setCvImporter(
   () =>
     new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = new URL('opencv/opencv.js', document.baseURI).href;
+      // claude.ai のページ版は、許可された CDN から読み込む(バージョンは package.json と同じに固定)
+      s.src =
+        import.meta.env.MODE === 'artifact'
+          ? 'https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js'
+          : new URL('opencv/opencv.js', document.baseURI).href;
       s.async = true;
       s.onload = () => resolve({ cv: (window as unknown as { cv: unknown }).cv });
       s.onerror = () => reject(new Error('opencv.js を読み込めませんでした'));

@@ -5,5 +5,6 @@ export default defineConfig({
     globals: true,
     include: ['test/**/*.test.ts'],
     testTimeout: 60000,
+    setupFiles: ['test/setup.ts'],
   },
 });

@@ -95,3 +95,9 @@ test('missing_marker_asks_retake', async () => {
     }
   expect(await gradePhoto(p.rgba, p.width, p.height, scorer)).toEqual({ kind: 'retake', reason: 'markers_not_found' });
 });
+
+test('blank_sheet_asks_retake_no_ink', async () => {
+  // 何も書いていない(または字が見つからない)用紙は、点数を出さずに撮り直しを案内する
+  const blank = fillSheet(set, () => null, PX);
+  expect(await run(blank)).toEqual({ kind: 'retake', reason: 'no_ink' });
+});

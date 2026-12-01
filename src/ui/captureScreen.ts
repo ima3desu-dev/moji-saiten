@@ -1,11 +1,12 @@
 import { gradePhoto } from '../app/gradePhoto';
 import { PRACTICE_SETS } from '../data/sets';
-import type { DetectFailure } from '../reader/detectSheet';
+import type { RetakeReason } from '../app/gradePhoto';
 import type { AppContext } from './app';
 import { button, h } from './dom';
 import { fileToRgba } from './photo';
 
-const RETAKE: Record<DetectFailure, string> = {
+const RETAKE: Record<RetakeReason, string> = {
+  no_ink: '字が 見つからなかったよ。こく 書くか、明るい ところで とってね',
   markers_not_found: '4つの ■ が ぜんぶ うつるように とってね',
   too_blurry: 'ぶれているよ。スマホを うごかさずに とってね',
   too_small: 'もう少し 近づいて とってね',

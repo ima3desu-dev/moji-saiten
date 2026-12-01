@@ -1,5 +1,6 @@
 import { rgbaToGray, type GrayImage } from '../core/image';
 import { MODEL_SCALE } from '../sheet/renderSheet';
+import { createCanvas2D } from '../ui/canvas';
 
 /** お手本の字を、白背景・黒字の正方形画像として描く */
 export interface GlyphRenderer {
@@ -40,8 +41,7 @@ export function createBrowserGlyphRenderer(fontFamily: string): GlyphRenderer {
       const key = `${char}:${sizePx}`;
       const hit = cache.get(key);
       if (hit) return hit;
-      const canvas = new OffscreenCanvas(sizePx, sizePx);
-      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      const { ctx } = createCanvas2D(sizePx, sizePx);
       const img = drawGlyph(ctx as unknown as Ctx2D, char, sizePx, fontFamily);
       cache.set(key, img);
       return img;

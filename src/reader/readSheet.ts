@@ -41,7 +41,7 @@ export function extractCells(sheet: GrayImage, charCount: number): CellImage[] {
       const g = crop(norm, { x: (r.x + inset) * K, y: (r.y + inset) * K, w: size, h: size });
       let ink: BinaryImage = { width: g.width, height: g.height, data: new Uint8Array(g.data.length) };
       for (let i = 0; i < g.data.length; i++) ink.data[i] = g.data[i] < C.inkThreshold ? 1 : 0;
-      removeGuides(ink, ((r.w / 2 - inset) * K) | 0);
+      removeGuides(ink, g, ((r.w / 2 - inset) * K) | 0);
       ink = removeSmallComponents(ink, C.minComponentPx);
       out.push({ row, attempt, ink, empty: inkCount(ink) / ink.data.length < C.emptyInkRatio });
     }
@@ -49,9 +49,16 @@ export function extractCells(sheet: GrayImage, charCount: number): CellImage[] {
   return out;
 }
 
-/** マス中央の十字の補助線(既知の位置)に沿った細いランだけを消す */
-function removeGuides(b: BinaryImage, center: number) {
+/**
+ * マス中央の十字の補助線(既知の位置)に沿った、細くて薄いランだけを消す。
+ * 濃い線は鉛筆の線として残す(補助線の上に書いた細い線を消さないため)。
+ */
+function removeGuides(b: BinaryImage, g: GrayImage, center: number) {
   const { width: w, height: h, data } = b;
+  const light = (from: number, to: number, stride: number, base: number) => {
+    for (let i = from; i <= to; i++) if (g.data[base + i * stride] < C.guideMinGray) return false;
+    return true;
+  };
   const band = Math.ceil(C.guideBandMm * K);
   const maxW = C.guideMaxWidthPx;
   // 縦の補助線: 各行で、帯にかかる横ランが細ければ消す
@@ -66,7 +73,7 @@ function removeGuides(b: BinaryImage, center: number) {
       while (a > 0 && data[y * w + a - 1]) a--;
       let e = x;
       while (e < w - 1 && data[y * w + e + 1]) e++;
-      if (e - a + 1 <= maxW) for (let i = a; i <= e; i++) data[y * w + i] = 0;
+      if (e - a + 1 <= maxW && light(a, e, 1, y * w)) for (let i = a; i <= e; i++) data[y * w + i] = 0;
       x = e + 1;
     }
   }
@@ -82,7 +89,7 @@ function removeGuides(b: BinaryImage, center: number) {
       while (a > 0 && data[(a - 1) * w + x]) a--;
       let e = y;
       while (e < h - 1 && data[(e + 1) * w + x]) e++;
-      if (e - a + 1 <= maxW) for (let i = a; i <= e; i++) data[i * w + x] = 0;
+      if (e - a + 1 <= maxW && light(a, e, w, x)) for (let i = a; i <= e; i++) data[i * w + x] = 0;
       y = e + 1;
     }
   }

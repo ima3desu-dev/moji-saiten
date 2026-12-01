@@ -55,3 +55,12 @@ test('normalize_centers_content', () => {
   expect(bb.h).toBeGreaterThanOrEqual(62);
   expect(Math.abs(bb.x + bb.w / 2 - 32)).toBeLessThanOrEqual(1.5);
 });
+
+import { projectToBox } from '../../src/scoring/features';
+test('project_keeps_thin_lines_and_applies_aspect', () => {
+  const b = rect(createBinary(120, 120), 10, 50, 100, 1); // 細い横線
+  const p = projectToBox(b, { x: 10, y: 40, w: 100, h: 20 }, 64, 1); // 正方形に引き伸ばす
+  let n = 0;
+  for (let x = 0; x < 64; x++) n += p.data[32 * 64 + x] | p.data[33 * 64 + x] | p.data[31 * 64 + x];
+  expect(n).toBe(64);
+});

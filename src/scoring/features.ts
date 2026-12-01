@@ -153,3 +153,25 @@ export function distanceTransform(b: BinaryImage): Float64Array {
   }
   return f;
 }
+
+/**
+ * frame の範囲を、縦横比 aspect(幅/高さ)の長方形として size×size の中央に写す(前方写像)。
+ * 細線を縮小しても途切れないよう、インクの画素を1つずつ写す。
+ */
+export function projectToBox(b: BinaryImage, frame: Rect, size: number, aspect: number): BinaryImage {
+  const out = createBinary(size, size);
+  const tw = aspect >= 1 ? size - 1 : (size - 1) * aspect;
+  const th = aspect >= 1 ? (size - 1) / aspect : size - 1;
+  const ox = (size - 1 - tw) / 2;
+  const oy = (size - 1 - th) / 2;
+  const sx = tw / Math.max(1, frame.w - 1);
+  const sy = th / Math.max(1, frame.h - 1);
+  for (let y = frame.y; y < frame.y + frame.h; y++)
+    for (let x = frame.x; x < frame.x + frame.w; x++) {
+      if (!b.data[y * b.width + x]) continue;
+      const u = Math.round(ox + (x - frame.x) * sx);
+      const v = Math.round(oy + (y - frame.y) * sy);
+      out.data[v * size + u] = 1;
+    }
+  return out;
+}

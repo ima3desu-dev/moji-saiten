@@ -22,6 +22,8 @@ export const READER_CONFIG = {
   guideBandMm: 0.6,
   /** 補助線として消すランの最大の太さ(px) */
   guideMaxWidthPx: 3,
+  /** 補助線として消すランは、すべての画素がこれ以上の明るさ(薄い線)であること */
+  guideMinGray: 140,
   /** 消す小さな塊の画素数 */
   minComponentPx: 12,
   /** インク率がこれ未満なら未記入 */

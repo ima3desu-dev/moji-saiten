@@ -10,4 +10,20 @@ export const READER_CONFIG = {
   markerMinFill: 0.6,
   /** マーク候補: 最大候補と比べた面積の許容比 */
   markerAreaRatio: 0.5,
+  /** 背景推定: インクを消すための最大値フィルタの半径(px, 4px/mm) */
+  bgMaxRadius: 6,
+  /** 背景推定: ぼかし半径(px) */
+  bgBlurRadius: 24,
+  /** 背景で正規化したあと、これ未満をインクとする */
+  inkThreshold: 175,
+  /** マスの内側に取る余白(mm) */
+  cellInsetMm: 1,
+  /** 補助線とみなす帯の半幅(mm) */
+  guideBandMm: 0.6,
+  /** 補助線として消すランの最大の太さ(px) */
+  guideMaxWidthPx: 3,
+  /** 消す小さな塊の画素数 */
+  minComponentPx: 12,
+  /** インク率がこれ未満なら未記入 */
+  emptyInkRatio: 0.004,
 } as const;

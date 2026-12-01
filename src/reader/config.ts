@@ -6,8 +6,14 @@ export const READER_CONFIG = {
   minSheetWidthPx: 600,
   /** 補正後画像のラプラシアン分散がこれ未満なら too_blurry */
   minSharpness: 60,
+  /** マークが見つからないとき: 入力(5x5 ガウスぼかし後)のラプラシアン分散がこれ未満なら too_blurry */
+  minInputSharpness: 10,
   /** マーク候補: 塗りつぶし率の下限(中抜きマークは約0.75) */
   markerMinFill: 0.6,
+  /** これ以上なら黒い正方形のマーク */
+  markerSolidFill: 0.88,
+  /** 4つのマークの縦横比が、用紙の配置からどれだけずれてよいか */
+  pageAspectTolerance: 0.3,
   /** マーク候補: 最大候補と比べた面積の許容比 */
   markerAreaRatio: 0.5,
   /** 背景推定: インクを消すための最大値フィルタの半径(px, 4px/mm) */

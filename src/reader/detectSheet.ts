@@ -33,7 +33,12 @@ export async function detectSheet(rgba: Uint8ClampedArray, w: number, h: number)
 
     const cands = findMarkerCandidates(cv, small, keep);
     const corners = pickCorners(cands);
-    if (!corners) return { ok: false, reason: 'markers_not_found' };
+    if (!corners) {
+      // マークが見つからないのが手ぶれのせいなら、そう伝える
+      const smooth = keep(new cv.Mat());
+      cv.GaussianBlur(small, smooth, new cv.Size(5, 5), 0);
+      return { ok: false, reason: sharpness(cv, smooth, keep) < C.minInputSharpness ? 'too_blurry' : 'markers_not_found' };
+    }
 
     const widthPx = Math.hypot(corners[1].cx - corners[0].cx, corners[1].cy - corners[0].cy) / scale;
     if (widthPx < C.minSheetWidthPx) return { ok: false, reason: 'too_small' };
@@ -79,14 +84,32 @@ function findMarkerCandidates(cv: CV, gray: CV, keep: <T extends { delete(): voi
       const { width: rw, height: rh } = rect.size;
       if (Math.min(rw, rh) / Math.max(rw, rh) < 0.75) continue;
       if (area / (rw * rh) < 0.8) continue;
-      // 輪郭内の塗りつぶし率と中心の明るさ
+      // 塗りつぶし率(輪郭の内側だけで数える): 黒い正方形は ほぼ1、中抜き(左上)は約0.75
       const br = cv.boundingRect(c);
+      const mask = cv.Mat.zeros(br.height, br.width, cv.CV_8UC1);
+      const one = new cv.MatVector();
+      one.push_back(c);
+      cv.drawContours(mask, one, 0, new cv.Scalar(255), cv.FILLED, cv.LINE_8, new cv.Mat(), 0, new cv.Point(-br.x, -br.y));
       const roi = bin.roi(br);
-      const fill = cv.countNonZero(roi) / area;
-      const centerInk = bin.ucharPtr(Math.round(rect.center.y), Math.round(rect.center.x))[0] > 0;
-      roi.delete();
-      if (fill < C.markerMinFill) continue;
-      out.push({ cx: rect.center.x, cy: rect.center.y, area, ring: !centerInk });
+      const both = new cv.Mat();
+      cv.bitwise_and(roi, mask, both);
+      const fill = cv.countNonZero(both) / Math.max(1, cv.countNonZero(mask));
+      for (const m of [mask, one, roi, both]) m.delete();
+      // マス目の向きに合わせて点を取る(fx, fy は辺の長さに対する割合)
+      const side = (rw + rh) / 2;
+      const ang = (rect.angle * Math.PI) / 180;
+      const ink = (fx: number, fy: number) => {
+        const x = Math.round(rect.center.x + side * (fx * Math.cos(ang) - fy * Math.sin(ang)));
+        const y = Math.round(rect.center.y + side * (fx * Math.sin(ang) + fy * Math.cos(ang)));
+        return x >= 0 && y >= 0 && x < bin.cols && y < bin.rows && bin.ucharPtr(y, x)[0] > 0;
+      };
+      // 中央(中抜き部分)と、その外側の輪の8点
+      const center = [[0, 0], [0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]].filter(([x, y]) => ink(x, y)).length;
+      const annulus = [[0.37, 0], [-0.37, 0], [0, 0.37], [0, -0.37], [0.37, 0.37], [-0.37, 0.37], [0.37, -0.37], [-0.37, -0.37]].every(([x, y]) => ink(x, y));
+      const solid = fill >= C.markerSolidFill && center === 5 && annulus;
+      const ring = fill >= C.markerMinFill && fill < C.markerSolidFill && center === 0 && annulus;
+      if (!solid && !ring) continue;
+      out.push({ cx: rect.center.x, cy: rect.center.y, area, ring });
     } finally {
       c.delete();
     }
@@ -115,6 +138,7 @@ function pickCorners(cands: Candidate[]): Candidate[] | null {
           if (Math.min(...areas) / Math.max(...areas) < C.markerAreaRatio) continue;
           if (four.filter((q) => q.ring).length !== 1) continue;
           const ordered = orderClockwise(four);
+          if (!pageShaped(ordered)) continue;
           const hull = polygonArea(ordered);
           if (hull > bestArea) {
             bestArea = hull;
@@ -124,6 +148,18 @@ function pickCorners(cands: Candidate[]): Candidate[] | null {
   if (!best) return null;
   const ringIdx = best.findIndex((q) => q.ring);
   return [...best.slice(ringIdx), ...best.slice(0, ringIdx)];
+}
+
+/** 左上(中抜き)から時計回りに並べた4点が、用紙のマーク配置に近い縦横比か */
+function pageShaped(ordered: Candidate[]): boolean {
+  const i = ordered.findIndex((q) => q.ring);
+  const [tl, tr, br, bl] = [0, 1, 2, 3].map((k) => ordered[(i + k) % 4]);
+  const d = (a: Candidate, b: Candidate) => Math.hypot(a.cx - b.cx, a.cy - b.cy);
+  const wTop = (d(tl, tr) + d(bl, br)) / 2;
+  const hSide = (d(tl, bl) + d(tr, br)) / 2;
+  const expected = (MARKER_CENTERS.bl.y - MARKER_CENTERS.tl.y) / (MARKER_CENTERS.tr.x - MARKER_CENTERS.tl.x);
+  const ratio = hSide / wTop / expected;
+  return ratio > 1 - C.pageAspectTolerance && ratio < 1 + C.pageAspectTolerance;
 }
 
 function orderClockwise(pts: Candidate[]): Candidate[] {

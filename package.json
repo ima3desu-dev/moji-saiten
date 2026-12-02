@@ -1,0 +1,32 @@
+{
+  "name": "moji-saiten",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "e2e": "npm run build && playwright test --trace off",
+    "predev": "node scripts/copy-opencv.mjs",
+    "prebuild": "node scripts/copy-opencv.mjs",
+    "build:artifact": "node scripts/copy-opencv.mjs && tsc --noEmit && vite build --mode artifact --outDir dist-artifact && node scripts/make-artifact.mjs",
+    "sheets": "tsx scripts/make-sheets-pdf.mts"
+  },
+  "devDependencies": {
+    "@fontsource/klee-one": "^5.3.1",
+    "@napi-rs/canvas": "^1.2.1",
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^22.20.7",
+    "jsdom": "^31.0.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^6.4.6",
+    "vite-plugin-pwa": "^1.0.0",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "@techstark/opencv-js": "^4.10.0-release.1"
+  }
+}

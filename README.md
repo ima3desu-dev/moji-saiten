@@ -31,7 +31,13 @@ npm run build      # dist/ に静的ファイルを出力(どの静的ホステ�
 - `npx tsx e2e/make-fixture.mts` で、画面テスト用の写真を作り直します。
 - `npx tsx scripts/make-icons.mts` で、アイコンのPNGを作り直します。
 
-## 公開(Cloudflare Pages)
+## 公開(GitHub Pages)
+
+`master` に取り込まれるたびに、`.github/workflows/deploy-pages.yml` がテストとビルドをして、GitHub Pages に公開します。
+
+最初に1回だけ、リポジトリの「Settings」→「Pages」の「Source」で「GitHub Actions」を選んでください(無料プランでは、リポジトリが Public である必要があります)。公開先は `https://<ユーザー名>.github.io/moji-saiten/` です。
+
+## 公開(Cloudflare Pages を使う場合)
 
 GitHub のリポジトリを Private のままで公開できます。
 

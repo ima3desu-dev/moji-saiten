@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => ({
         // OpenCV.js(約10MB)とお手本フォントも端末に保存し、オフラインで採点できるようにする
         globPatterns: ['**/*.{js,css,html,ttf,png,svg}'],
         maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
+        // 印刷用 PDF を開くのもページの移動なので、アプリの画面に置き換えない(サーバーから PDF を取る)
+        navigateFallbackDenylist: [/\/sheets\//],
       },
     }),
   ],

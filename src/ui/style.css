@@ -130,3 +130,7 @@ details.group > summary::after { content: '＋'; color: var(--primary); }
 details.group[open] > summary::after { content: '−'; }
 details.group > summary .count { margin-left: auto; color: var(--muted); font-size: 16px; font-weight: 400; }
 details.group[open] > summary { margin-bottom: 8px; }
+
+/* リンクをボタンの見た目にしたもの・文中のリンク */
+a.btn { text-decoration: none; }
+a.link { color: var(--primary); font-weight: 700; text-underline-offset: 3px; overflow-wrap: anywhere; }

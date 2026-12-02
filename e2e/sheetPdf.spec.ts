@@ -6,7 +6,7 @@ test('print screen links to the set PDF', async ({ page, request }) => {
   await page.getByLabel('なまえ', { exact: true }).fill('a');
   await page.getByRole('button', { name: 'とうろく' }).click();
   await page.getByRole('button', { name: 'a', exact: true }).click();
-  await page.getByRole('button', { name: '1年 漢字①' }).click();
+  await page.getByRole('button', { name: '1年 漢字 1', exact: true }).click();
   const link = page.getByRole('link', { name: 'PDFで いんさつ' });
   await expect(link).toBeVisible();
   const href = await link.getAttribute('href');

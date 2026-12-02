@@ -1,6 +1,7 @@
 import { getSet } from '../data/sets';
 import { renderSheetSvg } from '../sheet/renderSheet';
-import { ALL_SHEETS_PDF, sheetPdfPath } from '../sheet/sheetPdf';
+import { groupPdfPath, sheetPdfPath } from '../sheet/sheetPdf';
+import { GROUPS, setsInGroup } from '../data/sets';
 import type { AppContext } from './app';
 import { button, h } from './dom';
 
@@ -18,7 +19,11 @@ export function printScreen(ctx: AppContext, setId: number): HTMLElement {
     import.meta.env.MODE === 'artifact'
       ? null
       : button('この画面を いんさつ', () => window.print(), 'secondary no-print'),
-    h('a', { class: 'link no-print', href: ALL_SHEETS_PDF, target: '_blank', rel: 'noopener' }, 'ぜんぶの ようし(16まい)の PDF'),
+    h(
+      'a',
+      { class: 'link no-print', href: groupPdfPath(set.group), target: '_blank', rel: 'noopener' },
+      `${GROUPS.find((g) => g.key === set.group)!.label}の ぜんぶの ようし(${setsInGroup(set.group).length}まい)の PDF`,
+    ),
     sheet,
   );
 }

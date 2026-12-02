@@ -1,5 +1,5 @@
 import { gradePhoto } from '../app/gradePhoto';
-import { PRACTICE_SETS } from '../data/sets';
+import { setPicker } from './setPicker';
 import type { RetakeReason } from '../app/gradePhoto';
 import type { AppContext } from './app';
 import { button, h } from './dom';
@@ -34,7 +34,7 @@ export function captureScreen(ctx: AppContext): HTMLElement {
         status.textContent = RETAKE[o.reason];
       } else {
         status.textContent = 'どの ようしか わからなかったよ。えらんでね';
-        choose.append(...PRACTICE_SETS.map((s) => button(s.name, () => grade(s.id), 'secondary')));
+        choose.append(setPicker((s) => grade(s.id), new Set()));
       }
     } catch (e) {
       console.error(e);

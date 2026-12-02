@@ -19,8 +19,10 @@ export const MARKER_CENTERS: { tl: Pt; tr: Pt; br: Pt; bl: Pt } = {
   bl: { x: c0, y: PAGE.h - c0 },
 };
 
-/** 上辺中央の用紙ID。左から bit7..bit0。 */
-export const ID_BITS = { count: 8, size: 5, gap: 3, y: 12.5 } as const;
+/** 上辺中央の用紙ID(15マス。並びは sheetId.ts) */
+export const ID_BITS = { count: 15, size: 5, gap: 3, y: 12.5 } as const;
+/** 以前の用紙の用紙ID(8マス)。すでに印刷された用紙を読むために残す */
+export const LEGACY_ID_BITS = { count: 8, size: 5, gap: 3, y: 12.5 } as const;
 
 /** col0=お手本、col1..4=練習マス */
 export const GRID = { cols: 5, rows: 8, cell: 28, gapX: 2, gapY: 2, top: 36 } as const;
@@ -28,11 +30,14 @@ export const GRID = { cols: 5, rows: 8, cell: 28, gapX: 2, gapY: 2, top: 36 } as
 /** セット名の文字のベースライン位置 */
 export const TITLE = { x: PAGE.w / 2, y: 30, size: 7 } as const;
 
-export function idBitRect(i: number): Rect {
-  const total = ID_BITS.count * ID_BITS.size + (ID_BITS.count - 1) * ID_BITS.gap;
+function bitRect(b: { count: number; size: number; gap: number; y: number }, i: number): Rect {
+  const total = b.count * b.size + (b.count - 1) * b.gap;
   const x0 = (PAGE.w - total) / 2;
-  return { x: x0 + i * (ID_BITS.size + ID_BITS.gap), y: ID_BITS.y, w: ID_BITS.size, h: ID_BITS.size };
+  return { x: x0 + i * (b.size + b.gap), y: b.y, w: b.size, h: b.size };
 }
+
+export const idBitRect = (i: number): Rect => bitRect(ID_BITS, i);
+export const legacyIdBitRect = (i: number): Rect => bitRect(LEGACY_ID_BITS, i);
 
 export function cellRect(row: number, col: number): Rect {
   const total = GRID.cols * GRID.cell + (GRID.cols - 1) * GRID.gapX;

@@ -2,6 +2,7 @@ import { gradePhoto, type GradeOutcome } from '../../src/app/gradePhoto';
 import { createImageCompareScorer } from '../../src/scoring/imageCompareScorer';
 import { getSet } from '../../src/data/sets';
 import { idBitRect } from '../../src/sheet/layout';
+import { encodeSheetId } from '../../src/sheet/sheetId';
 import { nodeGlyphRenderer } from '../helpers/canvasNode';
 import { fillSheet, simulatePhoto, type PhotoOpts } from '../helpers/synth';
 
@@ -74,9 +75,8 @@ test('half_filled_sheet_ignores_empty', async () => {
 
 test('unknown_sheet_asks_manual_selection', async () => {
   const dirty = { ...neat, data: new Uint8Array(neat.data) };
-  // 0 のIDマスを1つ塗る → チェックサム不一致
-  const bits = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => idBitRect(i));
-  const r0 = bits[0];
+  // 白いはずのIDマスを1つ塗る → 検査が合わない
+  const r0 = idBitRect(encodeSheetId(7).findIndex((b) => !b));
   for (let y = r0.y * PX; y < (r0.y + r0.h) * PX; y++)
     for (let x = r0.x * PX; x < (r0.x + r0.w) * PX; x++) dirty.data[Math.round(y) * dirty.width + Math.round(x)] = 0;
   const o = await run(dirty);

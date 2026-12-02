@@ -2,6 +2,7 @@ import { rgbaToGray, type GrayImage } from '../../src/core/image';
 import type { PracticeSet } from '../../src/data/sets';
 import { cellRect } from '../../src/sheet/layout';
 import { MODEL_SCALE, renderSheetSvg } from '../../src/sheet/renderSheet';
+import { createCanvas, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
 import { svgCanvas } from './canvasNode';
 
 /** 合成の「手書き」1文字 */
@@ -20,35 +21,89 @@ export interface Stroke {
   gray?: number;
 }
 
+// 用紙SVGの読み込みはネイティブのメモリを解放しないので、同じ用紙は1回だけラスタ化して使い回す
+const baseCache = new Map<string, GrayImage>();
+function baseSheet(set: PracticeSet, pxPerMm: number): GrayImage {
+  const svg = renderSheetSvg(set);
+  const key = `${pxPerMm}:${svg}`;
+  let base = baseCache.get(key);
+  if (!base) {
+    const { canvas, ctx } = svgCanvas(svg, pxPerMm);
+    base = rgbaToGray(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+    baseCache.set(key, base);
+  }
+  return { width: base.width, height: base.height, data: new Uint8Array(base.data) };
+}
+
+// マスに書く字は、マスの2倍の大きさの小さな canvas(使い回し)に描いてから、用紙に重ねる
+const cellCanvases = new Map<number, Canvas>();
+function drawInCell(
+  out: GrayImage,
+  row: number,
+  attempt: number,
+  pxPerMm: number,
+  draw: (ctx: SKRSContext2D, cell: { x: number; y: number; w: number; h: number }) => void,
+) {
+  const r = cellRect(row, attempt + 1);
+  const size = Math.round(r.w * pxPerMm * 2);
+  let canvas = cellCanvases.get(size);
+  if (!canvas) {
+    canvas = createCanvas(size, size);
+    cellCanvases.set(size, canvas);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, size, size);
+  // 小さな canvas の左上 = マスの左上から、マス半分だけ左上
+  const ox = Math.round((r.x - r.w / 2) * pxPerMm);
+  const oy = Math.round((r.y - r.h / 2) * pxPerMm);
+  ctx.save();
+  ctx.translate(-ox, -oy);
+  draw(ctx, r);
+  ctx.restore();
+  const img = rgbaToGray(ctx.getImageData(0, 0, size, size).data, size, size);
+  for (let y = 0; y < size; y++) {
+    const py = oy + y;
+    if (py < 0 || py >= out.height) continue;
+    for (let x = 0; x < size; x++) {
+      const px = ox + x;
+      if (px < 0 || px >= out.width) continue;
+      const v = img.data[y * size + x];
+      const i = py * out.width + px;
+      if (v < out.data[i]) out.data[i] = v;
+    }
+  }
+}
+
 /** 用紙SVGをラスタ化し、練習マスに合成の字を書き込む */
 export function fillSheet(
   set: PracticeSet,
   writing: (row: number, attempt: number) => Stroke | null,
   pxPerMm = 6,
 ): GrayImage {
-  const { canvas, ctx } = svgCanvas(renderSheetSvg(set), pxPerMm);
+  const out = baseSheet(set, pxPerMm);
   set.chars.forEach((_, row) => {
     for (let a = 0; a < 4; a++) {
       const s = writing(row, a);
       if (!s) continue;
-      const r = cellRect(row, a + 1);
-      const size = r.w * pxPerMm;
-      const fs = size * MODEL_SCALE * (s.scale ?? 1);
-      const cx = (r.x + r.w / 2 + (s.dx ?? 0) * r.w) * pxPerMm;
-      const cy = (r.y + r.h / 2 + (s.dy ?? 0) * r.h) * pxPerMm;
-      const g = s.gray ?? 60;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(s.sx ?? 1, s.sy ?? 1);
-      ctx.fillStyle = `rgb(${g},${g},${g})`;
-      ctx.font = `${fs}px "${(s.weight ?? 600) === 600 ? 'Klee One 600' : 'Klee One'}"`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillText(s.char, 0, fs * 0.38);
-      ctx.restore();
+      drawInCell(out, row, a, pxPerMm, (ctx, r) => {
+        const size = r.w * pxPerMm;
+        const fs = size * MODEL_SCALE * (s.scale ?? 1);
+        const cx = (r.x + r.w / 2 + (s.dx ?? 0) * r.w) * pxPerMm;
+        const cy = (r.y + r.h / 2 + (s.dy ?? 0) * r.h) * pxPerMm;
+        const g = s.gray ?? 60;
+        ctx.translate(cx, cy);
+        ctx.scale(s.sx ?? 1, s.sy ?? 1);
+        ctx.fillStyle = `rgb(${g},${g},${g})`;
+        ctx.font = `${fs}px "${(s.weight ?? 600) === 600 ? 'Klee One 600' : 'Klee One'}"`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s.char, 0, fs * 0.38);
+      });
     }
   });
-  return rgbaToGray(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+  return out;
 }
 
 export interface PhotoOpts {
@@ -227,22 +282,23 @@ export function fillSheetLines(
   writing: (row: number, attempt: number) => PencilLines | null,
   pxPerMm = 6,
 ): GrayImage {
-  const { canvas, ctx } = svgCanvas(renderSheetSvg(set), pxPerMm);
+  const out = baseSheet(set, pxPerMm);
   set.chars.forEach((_, row) => {
     for (let a = 0; a < 4; a++) {
       const w = writing(row, a);
       if (!w) continue;
-      const r = cellRect(row, a + 1);
-      ctx.strokeStyle = `rgb(${w.gray},${w.gray},${w.gray})`;
-      ctx.lineWidth = w.widthMm * pxPerMm;
-      ctx.lineCap = 'round';
-      for (const [x1, y1, x2, y2] of w.lines) {
-        ctx.beginPath();
-        ctx.moveTo((r.x + x1 * r.w) * pxPerMm, (r.y + y1 * r.h) * pxPerMm);
-        ctx.lineTo((r.x + x2 * r.w) * pxPerMm, (r.y + y2 * r.h) * pxPerMm);
-        ctx.stroke();
-      }
+      drawInCell(out, row, a, pxPerMm, (ctx, r) => {
+        ctx.strokeStyle = `rgb(${w.gray},${w.gray},${w.gray})`;
+        ctx.lineWidth = w.widthMm * pxPerMm;
+        ctx.lineCap = 'round';
+        for (const [x1, y1, x2, y2] of w.lines) {
+          ctx.beginPath();
+          ctx.moveTo((r.x + x1 * r.w) * pxPerMm, (r.y + y1 * r.h) * pxPerMm);
+          ctx.lineTo((r.x + x2 * r.w) * pxPerMm, (r.y + y2 * r.h) * pxPerMm);
+          ctx.stroke();
+        }
+      });
     }
   });
-  return rgbaToGray(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+  return out;
 }

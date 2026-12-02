@@ -1,13 +1,12 @@
 // 練習用紙の PDF を作る(A4、1セット1ページ): npm run sheets
-// public/sheets/ に、セットごとの PDF・全セットの PDF・manifest.json(用紙の見た目のハッシュ)を書き出す。
-// 用紙のレイアウトや練習セットを変えたら、作り直してコミットする(テストが古い PDF を検出する)。
+// public/sheets/ に、セットごとの PDF と、グループ(ひらがな・学年)ごとにまとめた PDF を書き出す。
+// リポジトリには入れず、公開のとき(GitHub Actions)に毎回作る。
 import { chromium } from 'playwright';
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PRACTICE_SETS } from '../src/data/sets';
+import { GROUPS, PRACTICE_SETS, setsInGroup } from '../src/data/sets';
 import { renderSheetSvg } from '../src/sheet/renderSheet';
-import { ALL_SHEETS_PDF, sheetPdfPath } from '../src/sheet/sheetPdf';
+import { groupPdfPath, sheetPdfPath } from '../src/sheet/sheetPdf';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pub = `${root}public/`;
@@ -22,6 +21,7 @@ html, body { margin: 0; }
 .page svg { display: block; width: 210mm; height: 297mm; }
 </style></head><body>${svgs.map((s) => `<div class="page">${s}</div>`).join('')}</body></html>`;
 
+rmSync(`${pub}sheets`, { recursive: true, force: true });
 mkdirSync(`${pub}sheets`, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage();
@@ -35,13 +35,7 @@ async function writePdf(svgs: string[], path: string) {
   await page.pdf({ path: pub + path, format: 'A4', printBackground: true, margin: { top: '0', right: '0', bottom: '0', left: '0' } });
 }
 
-const manifest: Record<string, string> = {};
-for (const s of PRACTICE_SETS) {
-  const svg = renderSheetSvg(s);
-  manifest[String(s.id)] = createHash('sha256').update(svg).digest('hex');
-  await writePdf([svg], sheetPdfPath(s.id));
-}
-await writePdf(PRACTICE_SETS.map((s) => renderSheetSvg(s)), ALL_SHEETS_PDF);
-writeFileSync(`${pub}sheets/manifest.json`, JSON.stringify(manifest, null, 2) + '\n');
+for (const s of PRACTICE_SETS) await writePdf([renderSheetSvg(s)], sheetPdfPath(s.id));
+for (const g of GROUPS) await writePdf(setsInGroup(g.key).map((s) => renderSheetSvg(s)), groupPdfPath(g.key));
 await browser.close();
-console.log(`wrote ${PRACTICE_SETS.length} sheet PDFs + ${ALL_SHEETS_PDF} to public/sheets/`);
+console.log(`wrote ${PRACTICE_SETS.length} sheet PDFs + ${GROUPS.length} group PDFs to public/sheets/`);

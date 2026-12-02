@@ -16,7 +16,7 @@ async function thinHorizontal(char: string, strokes: number, widthMm: number) {
   const x1 = bb.x / cellPx;
   const x2 = (bb.x + bb.w) / cellPx;
   const ys = strokes === 1 ? [(bb.y + bb.h / 2) / cellPx] : [...Array(strokes).keys()].map((i) => (bb.y + 2 + (i * (bb.h - 4)) / (strokes - 1)) / cellPx);
-  const set = { id: 0, name: 't', chars: [char] };
+  const set = { id: 0, name: 't', group: 'hiragana' as const, chars: [char] };
   const sheet = fillSheetLines(set, (_, a) => (a === 0 ? { lines: ys.map((y) => [x1, y, x2, y] as [number, number, number, number]), widthMm, gray: 70 } : null), K);
   const cell = extractCells(sheet, 1)[0];
   return scorer.score(cell, { char, setId: 0, row: 0 });

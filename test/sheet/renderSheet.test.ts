@@ -36,5 +36,5 @@ test('is_a4_svg_with_title', () => {
   const svg = renderSheetSvg(getSet(0)!);
   expect(svg).toContain('width="210mm"');
   expect(svg).toContain('height="297mm"');
-  expect(svg).toContain('ひらがな①');
+  expect(svg).toContain('ひらがな 1');
 });

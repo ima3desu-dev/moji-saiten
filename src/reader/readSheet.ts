@@ -1,7 +1,7 @@
 import { crop, resize, type BinaryImage, type GrayImage, inkCount, removeSmallComponents, type Rect } from '../core/image';
-import { cellRect, idBitRect, ID_BITS } from '../sheet/layout';
+import { cellRect, idBitRect, ID_BITS, legacyIdBitRect, LEGACY_ID_BITS } from '../sheet/layout';
 import { PRACTICE_COLS } from '../sheet/renderSheet';
-import { decodeSheetId } from '../sheet/sheetId';
+import { decodeLegacySheetId, decodeSheetId } from '../sheet/sheetId';
 import { READER_CONFIG as C } from './config';
 import { SHEET_PX_PER_MM as K } from './detectSheet';
 
@@ -14,19 +14,23 @@ export interface CellImage {
   empty: boolean;
 }
 
-/** 用紙IDを読む。読めない・チェックサム不一致なら null */
+/**
+ * 用紙IDを読む。読めない・検査が合わないときは null。
+ * 始まりと終わりの印がなければ、以前の用紙(8マス)として読む(セット 0〜15 だけ)。
+ */
 export function readSheetId(sheet: GrayImage): number | null {
   const norm = normalizeBackground(sheet);
-  const bits: boolean[] = [];
-  for (let i = 0; i < ID_BITS.count; i++) {
-    const r = idBitRect(i);
+  const dark = (r: { x: number; y: number; w: number; h: number }) => {
     const m = 0.2 * r.w;
     const c = crop(norm, { x: (r.x + m) * K, y: (r.y + m) * K, w: (r.w - 2 * m) * K, h: (r.h - 2 * m) * K });
     let sum = 0;
     for (const v of c.data) sum += v;
-    bits.push(sum / c.data.length < 128);
-  }
-  return decodeSheetId(bits);
+    return sum / c.data.length < 128;
+  };
+  const bits = [...Array(ID_BITS.count).keys()].map((i) => dark(idBitRect(i)));
+  if (bits[0] && bits[bits.length - 1]) return decodeSheetId(bits);
+  const legacy = decodeLegacySheetId([...Array(LEGACY_ID_BITS.count).keys()].map((i) => dark(legacyIdBitRect(i))));
+  return legacy != null && legacy < 16 ? legacy : null;
 }
 
 /**

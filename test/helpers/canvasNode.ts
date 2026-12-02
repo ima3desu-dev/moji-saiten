@@ -1,4 +1,4 @@
-import { createCanvas, GlobalFonts, Image, type SKRSContext2D } from '@napi-rs/canvas';
+import { createCanvas, GlobalFonts, Image, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
 import { fileURLToPath } from 'node:url';
 import { rgbaToGray, type GrayImage } from '../../src/core/image';
 import { drawGlyph, type Ctx2D, type GlyphRenderer } from '../../src/scoring/glyph';
@@ -23,12 +23,21 @@ export const nodeGlyphRenderer: GlyphRenderer = {
   },
 };
 
-/** 用紙SVGを描いた canvas を返す(同期) */
+// 大きな canvas を毎回作ると、ネイティブのメモリがすぐには解放されずテストが落ちるので、大きさごとに1つを使い回す
+const canvases = new Map<string, Canvas>();
+
+/** 用紙SVGを描いた canvas を返す(同期)。canvas は使い回すので、次に呼ぶ前に読み終えること */
 export function svgCanvas(svg: string, pxPerMm: number) {
   const w = Math.round(PAGE.w * pxPerMm);
   const h = Math.round(PAGE.h * pxPerMm);
-  const canvas = createCanvas(w, h);
+  const key = `${w}x${h}`;
+  let canvas = canvases.get(key);
+  if (!canvas) {
+    canvas = createCanvas(w, h);
+    canvases.set(key, canvas);
+  }
   const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, w, h);
   const image = new Image();

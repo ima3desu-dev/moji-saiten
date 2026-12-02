@@ -30,6 +30,7 @@ npm run build      # dist/ に静的ファイルを出力(どの静的ホステ�
 - `python3 scripts/build-font.py` で、お手本フォント(Klee One)のサブセットを作り直します。練習する文字を増やしたときに使います(`pip install fonttools brotli` が必要)。
 - `npx tsx e2e/make-fixture.mts` で、画面テスト用の写真を作り直します。
 - `npx tsx scripts/make-icons.mts` で、アイコンのPNGを作り直します。
+- `npm run sheets` で、印刷用の PDF(`public/sheets/`)を作り直します。用紙のレイアウトや練習セットを変えたら必ず実行してコミットしてください(古いままだとテストが失敗します)。
 
 ## 公開(GitHub Pages)
 

@@ -123,3 +123,14 @@ h2 { font-size: 20px; margin: 0 0 8px; }
 .edit-row .btn { flex: 0 0 auto; }
 .confirm { background: var(--card); border: 2px solid var(--warn); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .confirm p { margin: 0; font-weight: 700; }
+
+details.group > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 48px; cursor: pointer; font-size: 20px; font-weight: 700; list-style: none; }
+details.group > summary::-webkit-details-marker { display: none; }
+details.group > summary::after { content: '＋'; color: var(--primary); }
+details.group[open] > summary::after { content: '−'; }
+details.group > summary .count { margin-left: auto; color: var(--muted); font-size: 16px; font-weight: 400; }
+details.group[open] > summary { margin-bottom: 8px; }
+
+/* リンクをボタンの見た目にしたもの・文中のリンク */
+a.btn { text-decoration: none; }
+a.link { color: var(--primary); font-weight: 700; text-underline-offset: 3px; overflow-wrap: anywhere; }

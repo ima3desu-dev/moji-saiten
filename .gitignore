@@ -5,4 +5,4 @@ test-results/
 playwright-report/
 public/opencv/
 dist-artifact/
-dist-sheets/
+public/sheets/

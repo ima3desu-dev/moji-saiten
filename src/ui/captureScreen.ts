@@ -65,10 +65,19 @@ export function captureScreen(ctx: AppContext): HTMLElement {
     { class: 'screen' },
     h('div', { class: 'top' }, h('h1', {}, 'さいてんする'), button('もどる', () => ctx.go({ name: 'home' }), 'link')),
     h('p', { class: 'note' }, 'ようし ぜんたいと、4すみの ■ が うつるように とってね'),
-    cam,
-    h('label', { for: 'cam', class: 'btn primary big' }, 'カメラで とる'),
-    lib,
-    h('label', { for: 'lib', class: 'btn secondary' }, 'アルバムから えらぶ'),
+    // claude.ai のページの中ではカメラを直接ひらけないので、とった写真をえらんでもらう
+    ...(import.meta.env.MODE === 'artifact'
+      ? [
+          h('p', { class: 'note' }, 'さきに スマホの カメラで ようしを とってから、「しゃしんを えらぶ」で その しゃしんを えらんでね。'),
+          lib,
+          h('label', { for: 'lib', class: 'btn primary big' }, 'しゃしんを えらぶ'),
+        ]
+      : [
+          cam,
+          h('label', { for: 'cam', class: 'btn primary big' }, 'カメラで とる'),
+          lib,
+          h('label', { for: 'lib', class: 'btn secondary' }, 'アルバムから えらぶ'),
+        ]),
     status,
     choose,
   );

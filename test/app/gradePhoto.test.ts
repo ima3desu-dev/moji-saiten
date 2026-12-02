@@ -101,3 +101,12 @@ test('blank_sheet_asks_retake_no_ink', async () => {
   const blank = fillSheet(set, () => null, PX);
   expect(await run(blank)).toEqual({ kind: 'retake', reason: 'no_ink' });
 });
+
+test('distorted_photo_scores_match_flat_photo', async () => {
+  // レンズのゆがみや紙のたわみがあっても、枠線を字として読まず、点数がほぼ変わらない
+  const flat = okResult(await run(varied));
+  for (const opts of [{ barrel: 0.02 }, { barrel: -0.02 }, { bend: 0.005 }]) {
+    const r = okResult(await run(varied, opts));
+    r.chars.forEach((c, i) => expect(Math.abs(c.score! - flat.chars[i].score!)).toBeLessThanOrEqual(5));
+  }
+}, 120000);

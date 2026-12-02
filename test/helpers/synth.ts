@@ -63,6 +63,10 @@ export interface PhotoOpts {
   noise?: number;
   /** ぼかし半径(px) */
   blur?: number;
+  /** レンズのたる型ゆがみ(k、0.05 くらいがスマホ相当)。四隅は合っても中ほどがずれる */
+  barrel?: number;
+  /** 紙のたわみ: 用紙の横方向の中ほどが、高さに対してこの割合だけ下がる */
+  bend?: number;
   seed: number;
   outW?: number;
   outH?: number;
@@ -128,10 +132,21 @@ export function simulatePhoto(sheet: GrayImage, o: PhotoOpts) {
   const Hm = homography(dst, src); // 出力 → 用紙(逆写像)
   const out = new Float32Array(W * H);
   for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const d = Hm[6] * x + Hm[7] * y + Hm[8];
-      const u = (Hm[0] * x + Hm[1] * y + Hm[2]) / d;
-      const v = (Hm[3] * x + Hm[4] * y + Hm[5]) / d;
+    for (let x0 = 0; x0 < W; x0++) {
+      // レンズのゆがみ: 写真の位置から、ゆがみのない位置を求める
+      let x = x0;
+      let yy = y;
+      if (o.barrel) {
+        const nx = (x0 - W / 2) / (W / 2);
+        const ny = (y - H / 2) / (W / 2);
+        const f = 1 + o.barrel * (nx * nx + ny * ny);
+        x = W / 2 + nx * f * (W / 2);
+        yy = H / 2 + ny * f * (W / 2);
+      }
+      const d = Hm[6] * x + Hm[7] * yy + Hm[8];
+      const u = (Hm[0] * x + Hm[1] * yy + Hm[2]) / d;
+      let v = (Hm[3] * x + Hm[4] * yy + Hm[5]) / d;
+      if (o.bend) v -= o.bend * sheet.height * Math.sin((Math.PI * Math.min(Math.max(u, 0), sheet.width)) / sheet.width);
       let val: number;
       if (u >= 0 && v >= 0 && u < sheet.width - 1 && v < sheet.height - 1) {
         const x0 = Math.floor(u);
@@ -144,9 +159,9 @@ export function simulatePhoto(sheet: GrayImage, o: PhotoOpts) {
           (s[i] * (1 - tx) + s[i + 1] * tx) * (1 - ty) + (s[i + sheet.width] * (1 - tx) + s[i + sheet.width + 1] * tx) * ty;
         val *= 0.92; // 紙は真っ白には写らない
       } else {
-        val = 95 + 20 * Math.sin(x / 37) * Math.cos(y / 53); // 机
+        val = 95 + 20 * Math.sin(x0 / 37) * Math.cos(y / 53); // 机
       }
-      out[y * W + x] = val;
+      out[y * W + x0] = val;
     }
   }
   if (o.blur && o.blur > 0) boxBlur(out, W, H, Math.round(o.blur));

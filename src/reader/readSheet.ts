@@ -1,4 +1,4 @@
-import { crop, type BinaryImage, type GrayImage, inkCount, removeSmallComponents } from '../core/image';
+import { crop, resize, type BinaryImage, type GrayImage, inkCount, removeSmallComponents, type Rect } from '../core/image';
 import { cellRect, idBitRect, ID_BITS } from '../sheet/layout';
 import { PRACTICE_COLS } from '../sheet/renderSheet';
 import { decodeSheetId } from '../sheet/sheetId';
@@ -38,20 +38,124 @@ export function extractCells(sheet: GrayImage, charCount: number): CellImage[] {
   const norm = normalizeBackground(sheet);
   const minPx = Math.round(C.minComponentMm2 * K * K);
   const out: CellImage[] = [];
+  // 見つかった枠のずれ(px)。ゆがみは用紙の上でなめらかに変わるので、となりのマスのずれから探し始める
+  const shift: ({ dx: number; dy: number } | null)[][] = [];
   for (let row = 0; row < charCount; row++) {
+    shift.push([]);
     for (let attempt = 0; attempt < PRACTICE_COLS; attempt++) {
       const r = cellRect(row, attempt + 1);
       const inset = C.cellInsetMm;
       const size = Math.round((r.w - 2 * inset) * K);
-      const g = crop(norm, { x: (r.x + inset) * K, y: (r.y + inset) * K, w: size, h: size });
+      // 写真の中ほどはレンズのゆがみや紙のたわみで少しずれるので、印刷された枠線を探して合わせる
+      const near = [shift[row][attempt - 1], shift[row - 1]?.[attempt]].filter((v): v is { dx: number; dy: number } => !!v);
+      const pdx = near.length ? near.reduce((a, v) => a + v.dx, 0) / near.length : 0;
+      const pdy = near.length ? near.reduce((a, v) => a + v.dy, 0) / near.length : 0;
+      const loc = locateCell(norm, { x: r.x * K + pdx, y: r.y * K + pdy, w: r.w * K, h: r.h * K });
+      const f = loc.rect;
+      shift[row][attempt] = loc.found ? { dx: f.x - r.x * K, dy: f.y - r.y * K } : null;
+      const ins = inset * K;
+      let g = crop(norm, { x: f.x + ins, y: f.y + ins, w: f.w - 2 * ins, h: f.h - 2 * ins });
+      if (g.width !== size || g.height !== size) g = resize(g, size, size);
       const t = inkThreshold(g);
       let ink: BinaryImage = { width: g.width, height: g.height, data: new Uint8Array(g.data.length) };
       for (let i = 0; i < g.data.length; i++) ink.data[i] = g.data[i] < t ? 1 : 0;
       ink = removeSmallComponents(ink, minPx);
+      ink = removeEdgeLines(ink);
       out.push({ row, attempt, ink, empty: inkCount(ink) / ink.data.length < C.emptyInkRatio });
     }
   }
   return out;
+}
+
+/**
+ * 予想の位置(px)の近くで、マスの枠線(上下・左右)を探す。
+ * 向かい合う2本はマスの幅だけ離れているはずなので、その組み合わせで選ぶ
+ * (となりのマスの枠線を取り違えないため)。見つからなければ予想の位置を返す。
+ */
+export function locateCell(img: GrayImage, exp: Rect): { rect: Rect; found: boolean } {
+  const search = Math.round(C.borderSearchMm * K);
+  const tol = Math.round(C.borderPairTolMm * K);
+  // 行ごと(横線)・列ごと(縦線)の暗さ。マスの中ほど 60% の範囲で平均する
+  const darkness = (pos: number, horizontal: boolean) => {
+    const from = Math.round(horizontal ? exp.x + exp.w * 0.2 : exp.y + exp.h * 0.2);
+    const to = Math.round(horizontal ? exp.x + exp.w * 0.8 : exp.y + exp.h * 0.8);
+    let sum = 0;
+    let n = 0;
+    for (let t = from; t < to; t++) {
+      const x = horizontal ? t : pos;
+      const y = horizontal ? pos : t;
+      if (x < 0 || y < 0 || x >= img.width || y >= img.height) continue;
+      sum += 255 - img.data[y * img.width + x];
+      n++;
+    }
+    return n ? sum / n : 0;
+  };
+  const profile = (center: number, horizontal: boolean) => {
+    const vals: number[] = [];
+    for (let d = -search - 1; d <= search + 1; d++) vals.push(darkness(Math.round(center) + d, horizontal));
+    // 3画素でならす
+    return vals.map((_, i) => (vals[Math.max(0, i - 1)] + vals[i] + vals[Math.min(vals.length - 1, i + 1)]) / 3).slice(1, -1);
+  };
+  let found = true;
+  const pair = (start: number, length: number, horizontal: boolean): [number, number] => {
+    const a = profile(start, horizontal);
+    const b = profile(start + length, horizontal);
+    let best = -1;
+    let bi = 0;
+    let bj = 0;
+    for (let i = 0; i < a.length; i++)
+      for (let j = Math.max(0, i - tol); j <= Math.min(b.length - 1, i + tol); j++) {
+        const score = Math.min(a[i], b[j]);
+        if (score > best) {
+          best = score;
+          bi = i;
+          bj = j;
+        }
+      }
+    if (best < C.borderMinDarkness) {
+      found = false;
+      return [start, start + length];
+    }
+    return [start + bi - search, start + length + bj - search];
+  };
+  const [top, bottom] = pair(exp.y, exp.h, true);
+  const [left, right] = pair(exp.x, exp.w, false);
+  return { rect: { x: left, y: top, w: right - left, h: bottom - top }, found };
+}
+
+/**
+ * 切り出したマスの縁に残ってしまった枠線を消す。
+ * 縁から edgeBandMm の帯の中で、インクが縁に沿って半分以上つながっていて(edgeLineMinLength)、
+ * しかも薄い(平均の厚みが edgeLineMaxThickMm 以下)なら、それは枠線なので帯の中を消す。
+ * 枠線は写真のゆがみで少し曲がって帯に入るので、1行ずつではなく帯全体で見る。
+ */
+export function removeEdgeLines(b: BinaryImage): BinaryImage {
+  const { width: w, height: h } = b;
+  const out = new Uint8Array(b.data);
+  const band = Math.round(C.edgeBandMm * K);
+  const thin = C.edgeLineMaxThickMm * K;
+  // horizontal: 上下の帯(縁に沿う向き = x)、vertical: 左右の帯(縁に沿う向き = y)
+  const bands: { horizontal: boolean; from: number }[] = [
+    { horizontal: true, from: 0 },
+    { horizontal: true, from: h - band },
+    { horizontal: false, from: 0 },
+    { horizontal: false, from: w - band },
+  ];
+  for (const { horizontal, from } of bands) {
+    const along = horizontal ? w : h;
+    let covered = 0;
+    let ink = 0;
+    for (let a = 0; a < along; a++) {
+      let n = 0;
+      for (let k = from; k < from + band; k++) n += horizontal ? b.data[k * w + a] : b.data[a * w + k];
+      if (n) covered++;
+      ink += n;
+    }
+    if (covered < C.edgeLineMinLength * along || ink / Math.max(1, covered) > thin) continue;
+    for (let a = 0; a < along; a++)
+      for (let k = from; k < from + band; k++) out[horizontal ? k * w + a : a * w + k] = 0;
+  }
+  return { width: w, height: h, data: out };
 }
 
 /** マスの背景(中央値)とノイズ(MAD)から、インクのしきい値を決める */

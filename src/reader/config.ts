@@ -29,6 +29,16 @@ export const READER_CONFIG = {
   inkThresholdMax: 228,
   /** マスの内側に取る余白(mm) */
   cellInsetMm: 1,
+  /** マスの枠線を、予想の位置から前後この範囲(mm)で探す */
+  borderSearchMm: 3,
+  /** 向かい合う枠線の間隔が、マスの幅からこれ以上(mm)ずれる組み合わせは選ばない */
+  borderPairTolMm: 1.2,
+  /** 枠線とみなす暗さの下限(背景で正規化した画像で、255 − 値 の平均) */
+  borderMinDarkness: 18,
+  /** 縁に残った枠線を探す帯の幅(mm)。その中で、平均の厚み(mm)の上限と、縁に沿った長さ(割合)の下限 */
+  edgeBandMm: 1.5,
+  edgeLineMaxThickMm: 1,
+  edgeLineMinLength: 0.5,
   /** これより小さな塊(mm²)は、補助線の点やごみとして消す */
   minComponentMm2: 0.3,
   /** インク率がこれ未満なら未記入 */

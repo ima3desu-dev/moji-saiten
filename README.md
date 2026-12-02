@@ -31,6 +31,19 @@ npm run build      # dist/ に静的ファイルを出力(どの静的ホステ�
 - `npx tsx e2e/make-fixture.mts` で、画面テスト用の写真を作り直します。
 - `npx tsx scripts/make-icons.mts` で、アイコンのPNGを作り直します。
 
+## 公開(Cloudflare Pages)
+
+GitHub のリポジトリを Private のままで公開できます。
+
+| 設定 | 値 |
+|---|---|
+| Framework preset | None |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| 環境変数 | `NODE_VERSION` = `22` |
+
+`master` に push するたびに、自動で公開し直されます。カメラで直接撮れるのは、この普通のWebサイト版です(claude.ai のページ版ではカメラを起動できません)。
+
 ## しくみ
 
 | 場所 | 役割 |

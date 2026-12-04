@@ -122,19 +122,23 @@ function warp(cv: CV, gray: CV, c: Pt[], keep: <T extends { delete(): void }>(m:
   return { width: W, height: H, data: new Uint8Array(out.data) };
 }
 
-/** 横いっぱいに濃い線(日付欄の下の線)が、上半分にあるか */
+/**
+ * 日付欄が上にある向きか。いちばん濃い線1本ではなく、線の並び全体で決める
+ * (実際の紙では、点線のほうが日付欄の線より濃く写ることがある)。
+ * 正しい向きなら線は 17%・45%・73% のあたり、さかさまなら 27%・55%・83% のあたりにある。
+ */
 function headerOnTop(img: GrayImage): boolean {
-  let best = -1;
-  let bestY = 0;
-  for (let y = Math.round(img.height * 0.06); y < img.height * 0.94; y++) {
-    let s = 0;
-    for (let x = Math.round(img.width * 0.05); x < img.width * 0.95; x += 2) s += 255 - img.data[y * img.width + x];
-    if (s > best) {
-      best = s;
-      bestY = y;
+  const strength = (f: number) => {
+    let best = 0;
+    for (let y = Math.round(img.height * (f - 0.035)); y < img.height * (f + 0.035); y++) {
+      let s = 0;
+      for (let x = Math.round(img.width * 0.05); x < img.width * 0.95; x += 2) s += 255 - img.data[y * img.width + x];
+      best = Math.max(best, s);
     }
-  }
-  return bestY < img.height / 2;
+    return best;
+  };
+  const [h, a, b] = DIARY.lineFracs;
+  return strength(h) + strength(a) + strength(b) >= strength(1 - h) + strength(1 - a) + strength(1 - b);
 }
 
 /**

@@ -79,3 +79,40 @@ test('no_entries_error', async () => {
   const p = simulatePhoto(blank, { seed: 1, outW: 800, outH: 600 });
   expect(await detectEntries(p.rgba, p.width, p.height)).toEqual({ error: 'no_entries' });
 });
+
+test('orientation_uses_whole_line_pattern_not_darkest_line', async () => {
+  // 実際の紙では、点線のほうが日付欄の線より濃く写ることがある
+  const { page } = writeDiary([null, null, null, null]);
+  const px = page.width / SHEET.w;
+  // 日付欄の下の線をうすくする(点線のほうが濃くなる)
+  for (let i = 0; i < 4; i++) {
+    const y = Math.round((BOX.top + i * (BOX.h + BOX.gap) + BOX.header) * px);
+    for (let yy = y - 2; yy <= y + 2; yy++)
+      for (let x = Math.round(BOX.x * px) + 3; x < Math.round((BOX.x + BOX.w) * px) - 3; x++) {
+        const k = yy * page.width + x;
+        if (page.data[k] < 200) page.data[k] = 175;
+      }
+  }
+  for (const rotateDeg of [0, 180]) {
+    const p = simulatePhoto(page, { seed: 5, outW: 2000, outH: 1500, rotateDeg });
+    const r = await detectEntries(p.rgba, p.width, p.height);
+    if ('error' in r) throw new Error(r.error);
+    expect(r.entries.map((e) => headerAtTopByPattern(e.image))).toEqual([true, true, true, true]);
+  }
+});
+
+/** 日付欄の線(17%)・点線(44%、72%)の位置に線がある向きか */
+function headerAtTopByPattern(img: GrayImage) {
+  const prof = (f: number) => {
+    let best = 0;
+    for (let y = Math.round(img.height * (f - 0.03)); y < img.height * (f + 0.03); y++) {
+      let s = 0;
+      for (let x = Math.round(img.width * 0.05); x < img.width * 0.95; x += 2) s += 255 - img.data[y * img.width + x];
+      best = Math.max(best, s);
+    }
+    return best;
+  };
+  const top = prof(0.17) + prof(0.44) + prof(0.72);
+  const flipped = prof(0.83) + prof(0.56) + prof(0.28);
+  return top > flipped;
+}

@@ -8,6 +8,6 @@ export const DIARY = {
   maxAspect: 9.5,
   /** 補正後の枠の高さ(px) */
   entryHeight: 480,
-  /** 日付欄の下の線の位置(枠の高さに対する割合)のおおよそ */
-  headerFrac: 0.17,
+  /** 日付欄の下の線と2本の点線の位置(枠の高さに対する割合)のおおよそ */
+  lineFracs: [0.17, 0.45, 0.73] as const,
 } as const;

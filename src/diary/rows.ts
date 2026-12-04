@@ -53,8 +53,14 @@ export function findRows(entry: GrayImage): Row[] {
  * 1行の中のインク(2値)。行の上下の罫線の近くは、細い横線として残らないように消す。
  * 返す画像の高さは行の高さ、幅は枠の幅。
  */
+/** rowInk が返す画像の左上が、枠の画像のどこにあたるか */
+export function rowInkOrigin(entry: GrayImage, row: Row): { x: number; y: number } {
+  return { x: rowSideMargin(entry.width), y: row.y0 + rowMargin(row) };
+}
+const rowMargin = (row: Row) => Math.max(3, Math.round((row.y1 - row.y0) * 0.06));
+
 export function rowInk(entry: GrayImage, row: Row): BinaryImage {
-  const margin = Math.max(3, Math.round((row.y1 - row.y0) * 0.06));
+  const margin = rowMargin(row);
   const x0 = rowSideMargin(entry.width);
   const g = normalizeBackground(crop(entry, { x: x0, y: row.y0 + margin, w: entry.width - 2 * x0, h: row.y1 - row.y0 - 2 * margin }));
   // 裏写りのうすい跡を拾わないよう、紙の明るさより DIARY_MIN_CONTRAST 以上暗いところだけをインクにする

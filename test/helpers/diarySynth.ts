@@ -54,7 +54,7 @@ export interface WriteOpts {
   /** 字の大きさ(行の高さに対する割合。既定 0.72) */
   size?: number | ((i: number) => number);
   /** 字の間のすきま(行の高さに対する割合。既定 0.12) */
-  gap?: number;
+  gap?: number | ((i: number) => number);
   /** 上下のずれ(行の高さに対する割合) */
   dy?: (i: number) => number;
   gray?: number;
@@ -106,7 +106,7 @@ export function writeDiary(texts: (string | null)[], opts: WriteOpts = {}, px = 
       const m = ctx.measureText(t.char);
       ctx.fillText(t.char, (x + adv / 2) * px - m.width / 2, cy * px);
       truth.push({ token: t, entry: e, row, x0: x, x1: x + adv });
-      x += adv + ROW_H * (opts.gap ?? 0.12);
+      x += adv + ROW_H * (typeof opts.gap === 'function' ? opts.gap(n) : (opts.gap ?? 0.12));
       n++;
     }
   });

@@ -58,6 +58,8 @@ export interface WriteOpts {
   /** 上下のずれ(行の高さに対する割合) */
   dy?: (i: number) => number;
   gray?: number;
+  /** 字の太さ(既定 600。うすい鉛筆の細い線は 400) */
+  weight?: 400 | 600;
 }
 
 /** 正解: 各字の外枠(mm、用紙の座標) */
@@ -99,7 +101,7 @@ export function writeDiary(texts: (string | null)[], opts: WriteOpts = {}, px = 
       const cy = boxY(e) + BOX.header + (row + 0.5) * ROW_H + (opts.dy?.(n) ?? 0) * ROW_H;
       const g = opts.gray ?? 60;
       ctx.fillStyle = `rgb(${g},${g},${g})`;
-      ctx.font = `${fs * px}px "Klee One 600"`;
+      ctx.font = `${fs * px}px "${(opts.weight ?? 600) === 600 ? 'Klee One 600' : 'Klee One'}"`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       // 字の外枠に合わせるため、字の幅の中央に置く

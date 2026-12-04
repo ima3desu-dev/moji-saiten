@@ -4,6 +4,10 @@ import { inkThreshold, normalizeBackground } from '../reader/readSheet';
 /** 日記のインク: 紙より少なくともこれだけ暗いこと(裏写りは 30〜50 くらい) */
 export const DIARY_MIN_CONTRAST = 70;
 
+/** 行の左右から切り落とす幅(枠の縦の線を入れないため)。枠の幅に対する割合 */
+export const ROW_SIDE_MARGIN = 0.012;
+export const rowSideMargin = (entryWidth: number) => Math.round(entryWidth * ROW_SIDE_MARGIN);
+
 export interface Row {
   y0: number;
   y1: number;
@@ -50,8 +54,8 @@ export function findRows(entry: GrayImage): Row[] {
  * 返す画像の高さは行の高さ、幅は枠の幅。
  */
 export function rowInk(entry: GrayImage, row: Row): BinaryImage {
-  const margin = Math.max(3, Math.round((row.y1 - row.y0) * 0.04));
-  const x0 = Math.round(entry.width * 0.005);
+  const margin = Math.max(3, Math.round((row.y1 - row.y0) * 0.06));
+  const x0 = rowSideMargin(entry.width);
   const g = normalizeBackground(crop(entry, { x: x0, y: row.y0 + margin, w: entry.width - 2 * x0, h: row.y1 - row.y0 - 2 * margin }));
   // 裏写りのうすい跡を拾わないよう、紙の明るさより DIARY_MIN_CONTRAST 以上暗いところだけをインクにする
   const sorted = [...g.data].sort((a, b) => a - b);
@@ -63,7 +67,7 @@ export function rowInk(entry: GrayImage, row: Row): BinaryImage {
   return removeLongFlat(cleaned);
 }
 
-/** 横に長くて平たい塊(罫線の残り)を消す */
+/** 罫線と、枠の縦の線の残りを消す */
 function removeLongFlat(b: BinaryImage): BinaryImage {
   const { width: w, height: h } = b;
   const out = new Uint8Array(b.data);
@@ -90,7 +94,14 @@ function removeLongFlat(b: BinaryImage): BinaryImage {
           }
         }
     }
-    if (maxX - minX + 1 > h * 3 && maxY - minY + 1 < h * 0.12) for (const p of comp) out[p] = 0;
+    const bw = maxX - minX + 1;
+    const bh = maxY - minY + 1;
+    // 横に長くて平たい塊(罫線の残り)
+    // (字の横の線は行の高さより短いので、それより長くて薄いものは罫線とみなす)
+    const ruled = bw > h * 1.2 && bh < h * 0.12;
+    // 左右の端にある、細くて縦に長い塊(枠の縦の線の残り)
+    const edge = (minX < w * 0.02 || maxX > w * 0.98) && bw <= h * 0.15 && bh >= h * 0.6;
+    if (ruled || edge) for (const p of comp) out[p] = 0;
   }
   return { width: w, height: h, data: out };
 }

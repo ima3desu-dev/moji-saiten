@@ -74,13 +74,18 @@ function findBoxes(cv: CV, gray: CV, keep: <T extends { delete(): void }>(m: T) 
       const b = Math.min(rect.size.width, rect.size.height);
       if (b <= 0 || a / b < DIARY.minAspect || a / b > DIARY.maxAspect) continue;
       if (area / (a * b) < 0.85) continue;
-      const approx = new cv.Mat();
-      cv.approxPolyDP(c, approx, 0.02 * cv.arcLength(c, true), true);
-      const ok = approx.rows === 4 && cv.isContourConvex(approx);
+      // 角の位置を正確にするため、細かい許容から始めて、角が4つになるまでだけゆるめる
       const quad: Pt[] = [];
-      if (ok) for (let k = 0; k < 4; k++) quad.push([approx.data32S[k * 2], approx.data32S[k * 2 + 1]]);
-      approx.delete();
-      if (!ok) continue;
+      const perim = cv.arcLength(c, true);
+      for (const f of [0.002, 0.004, 0.007, 0.01, 0.015, 0.02]) {
+        const approx = new cv.Mat();
+        cv.approxPolyDP(c, approx, f * perim, true);
+        const ok = approx.rows === 4 && cv.isContourConvex(approx);
+        if (ok) for (let k = 0; k < 4; k++) quad.push([approx.data32S[k * 2], approx.data32S[k * 2 + 1]]);
+        approx.delete();
+        if (ok) break;
+      }
+      if (quad.length !== 4) continue;
       found.push({ quad, area, center: [rect.center.x, rect.center.y], short: b });
     } finally {
       c.delete();

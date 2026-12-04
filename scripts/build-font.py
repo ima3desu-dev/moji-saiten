@@ -24,7 +24,11 @@ WEIGHT = sys.argv[2] if len(sys.argv) > 2 else "400"
 
 sets_ts = (ROOT / "src/data/sets.ts").read_text(encoding="utf-8")
 strings = re.findall(r"'([^']*)'", sets_ts)
+# 見出し用の字と、日記の採点で使う ひらがな・カタカナ全部と記号
 extra = "0123456789①②③④⑤⑥⑦⑧⑨⑩ 年漢字"
+extra += "".join(chr(c) for c in range(0x3041, 0x3097))  # ぁ〜ゖ
+extra += "".join(chr(c) for c in range(0x30A1, 0x30FB)) + "ー"  # ァ〜ヺ、ー
+extra += "、。「」!?！？"
 needed = sorted({c for s in strings for c in s} | set(extra))
 needed_cp = {ord(c) for c in needed}
 

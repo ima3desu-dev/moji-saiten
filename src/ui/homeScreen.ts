@@ -19,6 +19,7 @@ export function homeScreen(ctx: AppContext): HTMLElement {
     { class: 'screen' },
     h('div', { class: 'top' }, h('h1', {}, `${name} さん`), button('だれ?', () => ctx.go({ name: 'profiles' }), 'link')),
     button('さいてんする', () => ctx.go({ name: 'capture' }), 'primary big'),
+    button('にっきを さいてん', () => ctx.go({ name: 'diary' }), 'secondary big'),
     h('p', { class: 'note' }, 'れんしゅうする セットを えらぶと、ようしを いんさつ できるよ'),
     picker,
     button('きろく', () => ctx.go({ name: 'history' }), 'secondary'),

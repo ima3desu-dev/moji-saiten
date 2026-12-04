@@ -25,6 +25,15 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         // OpenCV.js(約10MB)とお手本フォントも端末に保存し、オフラインで採点できるようにする
         globPatterns: ['**/*.{js,css,html,ttf,png,svg}'],
+        // 文字認識の部品(約12MB)は最初には保存せず、はじめて使ったときに保存する
+        globIgnores: ['ocr/**'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/ocr\//,
+            handler: 'CacheFirst',
+            options: { cacheName: 'ocr', expiration: { maxEntries: 10 } },
+          },
+        ],
         maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
         // 印刷用 PDF を開くのもページの移動なので、アプリの画面に置き換えない(サーバーから PDF を取る)
         navigateFallbackDenylist: [/\/sheets\//],

@@ -9,9 +9,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "node scripts/ensure-sheets.mjs && npm run build && playwright test --trace off",
-    "predev": "node scripts/copy-opencv.mjs",
-    "prebuild": "node scripts/copy-opencv.mjs",
-    "build:artifact": "node scripts/copy-opencv.mjs && tsc --noEmit && vite build --mode artifact --outDir dist-artifact && node scripts/make-artifact.mjs",
+    "predev": "node scripts/copy-opencv.mjs && node scripts/copy-ocr.mjs",
+    "prebuild": "node scripts/copy-opencv.mjs && node scripts/copy-ocr.mjs",
+    "build:artifact": "node scripts/copy-opencv.mjs && node scripts/copy-ocr.mjs && tsc --noEmit && vite build --mode artifact --outDir dist-artifact && node scripts/make-artifact.mjs",
     "sheets": "tsx scripts/make-sheets-pdf.mts"
   },
   "devDependencies": {
@@ -27,6 +27,8 @@
     "vitest": "^3.2.7"
   },
   "dependencies": {
-    "@techstark/opencv-js": "^4.10.0-release.1"
+    "@techstark/opencv-js": "^4.10.0-release.1",
+    "@tesseract.js-data/jpn": "1.0.0",
+    "tesseract.js": "7.0.0"
   }
 }

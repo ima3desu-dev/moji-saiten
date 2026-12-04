@@ -143,7 +143,8 @@ export function diaryScreen(ctx: AppContext): HTMLElement {
       list,
       h('label', { for: 'diary-text', class: 'label' }, '書いた 文章'),
       h('p', { class: 'note small' }, 'その 日に 書いた 文章を、そのまま 入れてね(「、。」も 入れてね)'),
-      read,
+      // claude.ai のページ版には文字認識の部品を置かないので、読み取りは公開版(GitHub Pages)だけ
+      import.meta.env.MODE === 'artifact' ? null : read,
       fromOcr ? h('p', { class: 'status warn' }, 'しゃしんから 読み取ったよ。まちがっている ところを なおしてね') : null,
       area,
       message ? h('p', { class: 'status warn' }, message) : null,

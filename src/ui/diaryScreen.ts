@@ -6,6 +6,10 @@ import { addHistory, previousSetTotal } from '../store/history';
 import type { AppContext } from './app';
 import { button, h } from './dom';
 import { fileToRgba } from './photo';
+import { readDiaryText } from '../diary/ocr';
+import { createBrowserRecognizer } from './ocrBrowser';
+
+const recognize = createBrowserRecognizer();
 
 /** 記録の中で、日記の結果を表す番号(練習セットの番号とは重ならない) */
 export const DIARY_SET_ID = -1;
@@ -91,7 +95,7 @@ export function diaryScreen(ctx: AppContext): HTMLElement {
     );
   };
 
-  const showChoose = (message = '') => {
+  const showChoose = (message = '', fromOcr = false) => {
     const list = h('div', { class: 'stack entries' });
     entries.forEach((e, i) => {
       const b = h(
@@ -115,12 +119,32 @@ export function diaryScreen(ctx: AppContext): HTMLElement {
     area.value = text;
     area.addEventListener('input', () => (text = area.value));
     const go = button('さいてんする', () => void grade(), 'primary big');
+    // 写真から文章の下書きを読み取る(まちがいは人が直す)
+    const read = button('しゃしんから 読み取る', async () => {
+      if (picked == null) return showChoose('書いた 日を えらんでね');
+      read.disabled = true;
+      status.className = 'status busy';
+      status.textContent = '読み取り中…(はじめては 少し 時間が かかるよ)';
+      try {
+        text = await readDiaryText(entries[picked], recognize);
+        status.className = 'status';
+        status.textContent = '';
+        showChoose(text ? '' : '字を 読み取れなかったよ。文章を 入れてね', !!text);
+      } catch (err) {
+        console.error(err);
+        status.className = 'status warn';
+        status.textContent = 'うまく 読み取れなかったよ。文章を 入れてね';
+        read.disabled = false;
+      }
+    }, 'secondary');
     fill(
       body,
       h('p', { class: 'note' }, picked == null ? '書いた 日を えらんでね' : `${picked + 1}つめの 日を さいてんするよ`),
       list,
       h('label', { for: 'diary-text', class: 'label' }, '書いた 文章'),
       h('p', { class: 'note small' }, 'その 日に 書いた 文章を、そのまま 入れてね(「、。」も 入れてね)'),
+      read,
+      fromOcr ? h('p', { class: 'status warn' }, 'しゃしんから 読み取ったよ。まちがっている ところを なおしてね') : null,
       area,
       message ? h('p', { class: 'status warn' }, message) : null,
       go,

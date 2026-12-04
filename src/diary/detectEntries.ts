@@ -1,6 +1,7 @@
-import type { GrayImage } from '../core/image';
+import { inkCount, type GrayImage } from '../core/image';
 import { loadCv, type CV } from '../reader/cv';
 import { DIARY } from './layout';
+import { findRows, rowInk } from './rows';
 
 type Pt = [number, number];
 
@@ -19,9 +20,16 @@ export async function detectEntries(rgba: Uint8ClampedArray, w: number, h: numbe
   const mats: { delete(): void }[] = [];
   const keep = <T extends { delete(): void }>(m: T) => (mats.push(m), m);
   try {
-    const src = keep(cv.matFromArray(h, w, cv.CV_8UC4, rgba));
-    const gray = keep(new cv.Mat());
-    cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    // 濃淡にするとき、R・G・B のいちばん明るい値を使う。
+    // 先生の赤ペン(R が明るい)はほぼ白になり、鉛筆と印刷の黒い線だけが残る
+    const maxRgb = new Uint8Array(w * h);
+    for (let i = 0, j = 0; i < maxRgb.length; i++, j += 4) {
+      const r = rgba[j];
+      const g = rgba[j + 1];
+      const b = rgba[j + 2];
+      maxRgb[i] = r > g ? (r > b ? r : b) : g > b ? g : b;
+    }
+    const gray = keep(cv.matFromArray(h, w, cv.CV_8UC1, maxRgb));
     const scale = Math.min(1, 2000 / Math.max(w, h));
     const small = keep(new cv.Mat());
     if (scale < 1) cv.resize(gray, small, new cv.Size(Math.round(w * scale), Math.round(h * scale)), 0, 0, cv.INTER_AREA);
@@ -146,47 +154,9 @@ function headerOnTop(img: GrayImage): boolean {
   return strength(h) + strength(a) + strength(b) >= strength(1 - h) + strength(1 - a) + strength(1 - b);
 }
 
-/**
- * 書く欄(日付欄の下)にある、字らしいインクの割合。
- * 塗りつぶされた大きな形(イラストなど)は字ではないので数えない。
- */
+/** 書く欄にある字のインクの割合(行ごとのインクの合計 ÷ 枠の面積)。書いてある枠ほど大きい */
 function inkedRatio(img: GrayImage): number {
-  const { width: w, height: h, data } = img;
-  const x0 = Math.round(w * 0.02);
-  const y0 = Math.round(h * 0.24);
-  const rw = Math.round(w * 0.96);
-  const rh = Math.round(h * 0.72);
-  const sample: number[] = [];
-  for (let y = y0; y < y0 + rh; y += 3) for (let x = x0; x < x0 + rw; x += 3) sample.push(data[y * w + x]);
-  sample.sort((a, b) => a - b);
-  const t = sample[sample.length >> 1] - 70;
-  const bin = new Uint8Array(rw * rh);
-  for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) bin[y * rw + x] = data[(y0 + y) * w + x0 + x] < t ? 1 : 0;
-  // 塊ごとに、外枠に対する塗りつぶし率を見る
-  const seen = new Uint8Array(bin.length);
   let ink = 0;
-  for (let i = 0; i < bin.length; i++) {
-    if (!bin[i] || seen[i]) continue;
-    const stack = [i];
-    seen[i] = 1;
-    let n = 0, minX = rw, maxX = 0, minY = rh, maxY = 0;
-    while (stack.length) {
-      const p = stack.pop()!;
-      n++;
-      const px = p % rw, py = (p - px) / rw;
-      minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py);
-      for (const q of [p - 1, p + 1, p - rw, p + rw]) {
-        if (q < 0 || q >= bin.length || seen[q] || !bin[q]) continue;
-        if ((q === p - 1 && px === 0) || (q === p + 1 && px === rw - 1)) continue;
-        seen[q] = 1;
-        stack.push(q);
-      }
-    }
-    const fill = n / ((maxX - minX + 1) * (maxY - minY + 1));
-    const big = (maxY - minY + 1) > rh * 0.15;
-    if (big && fill > 0.55) continue; // 塗りつぶされた形
-    if ((maxX - minX + 1) > rw * 0.5) continue; // 横いっぱいの罫線
-    ink += n;
-  }
-  return ink / bin.length;
+  for (const row of findRows(img)) ink += inkCount(rowInk(img, row));
+  return ink / (img.width * img.height);
 }

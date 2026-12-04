@@ -1,8 +1,44 @@
 import { crop, removeSmallComponents, type BinaryImage, type GrayImage } from '../core/image';
-import { inkThreshold, normalizeBackground } from '../reader/readSheet';
+import { normalizeBackground } from '../reader/readSheet';
 
-/** 日記のインク: 紙より少なくともこれだけ暗いこと(裏写りは 30〜50 くらい) */
-export const DIARY_MIN_CONTRAST = 70;
+/**
+ * 日記のインクの見つけ方(ブラックハット)。半径は補正後の枠の高さ 480px に対して。
+ * 実際の日記の写真で、鉛筆の行は 16,000〜20,000 画素、何も書いていない行(裏写りのみ)は 100 画素以下だった値。
+ */
+export const DIARY_INK = { radius: 6, threshold: 35 };
+
+/** 明るさの最大値・最小値フィルタ(正方形、半径 r) */
+function minMaxFilter(src: Float32Array, w: number, h: number, r: number, takeMax: boolean): Float32Array {
+  const tmp = new Float32Array(w * h);
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let m = src[y * w + x];
+      for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) {
+        const v = src[y * w + k];
+        if (takeMax ? v > m : v < m) m = v;
+      }
+      tmp[y * w + x] = m;
+    }
+  for (let x = 0; x < w; x++)
+    for (let y = 0; y < h; y++) {
+      let m = tmp[y * w + x];
+      for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) {
+        const v = tmp[k * w + x];
+        if (takeMax ? v > m : v < m) m = v;
+      }
+      out[y * w + x] = m;
+    }
+  return out;
+}
+
+/** ブラックハット: 細くて濃い線ほど大きな値になる */
+export function blackhat(g: GrayImage, r: number): Float32Array {
+  const src = Float32Array.from(g.data);
+  const closed = minMaxFilter(minMaxFilter(src, g.width, g.height, r, true), g.width, g.height, r, false);
+  for (let i = 0; i < closed.length; i++) closed[i] -= src[i];
+  return closed;
+}
 
 /** 行の左右から切り落とす幅(枠の縦の線を入れないため)。枠の幅に対する割合 */
 export const ROW_SIDE_MARGIN = 0.012;
@@ -63,12 +99,12 @@ export function rowInk(entry: GrayImage, row: Row): BinaryImage {
   const margin = rowMargin(row);
   const x0 = rowSideMargin(entry.width);
   const g = normalizeBackground(crop(entry, { x: x0, y: row.y0 + margin, w: entry.width - 2 * x0, h: row.y1 - row.y0 - 2 * margin }));
-  // 裏写りのうすい跡を拾わないよう、紙の明るさより DIARY_MIN_CONTRAST 以上暗いところだけをインクにする
-  const sorted = [...g.data].sort((a, b) => a - b);
-  const paper = sorted[sorted.length >> 1];
-  const t = Math.min(inkThreshold(g), paper - DIARY_MIN_CONTRAST);
+  // 細くて濃い線(鉛筆の字)だけを取り出す(ブラックハット: 閉じた画像 − 元の画像)。
+  // 実際の鉛筆は紙より 40〜60 しか暗くないことがあり、明るさだけでは裏写りと区別できない。
+  // 裏写りはにじんで太くやわらかいので、細い線のとがり方で分ける。
+  const bh = blackhat(g, DIARY_INK.radius);
   const b: BinaryImage = { width: g.width, height: g.height, data: new Uint8Array(g.data.length) };
-  for (let i = 0; i < g.data.length; i++) b.data[i] = g.data[i] < t ? 1 : 0;
+  for (let i = 0; i < g.data.length; i++) b.data[i] = bh[i] > DIARY_INK.threshold ? 1 : 0;
   const cleaned = removeSmallComponents(b, Math.max(6, Math.round((row.y1 - row.y0) * 0.1)));
   return removeLongFlat(cleaned);
 }

@@ -31,6 +31,8 @@ export const SEGMENT_CONFIG = {
   maxWidth: 2.0,
   /** インクの上で区切ることの重み */
   cutWeight: 3,
+  /** 字の範囲にインクがまったくないときの重み(前の字に記号を取られて、空になるのを防ぐ) */
+  emptyPenalty: 2,
   /** これより区切りにくければ、文章と書いてある量が合っていないとみなす */
   maxCostPerChar: 0.45,
 };
@@ -67,8 +69,13 @@ export function segment(rows: BinaryImage[], tokens: Token[]): SegmentResult {
     return c;
   });
   const used = rows
-    .map((b, r) => ({ r, h: b.height, span: writingSpan(cols[r], b.height), col: cols[r] }))
-    .filter((u): u is { r: number; h: number; span: [number, number]; col: number[] } => u.span !== null);
+    .map((b, r) => {
+      // 列ごとのインクの累積(範囲の中のインクの量をすぐ出すため)
+      const acc = new Float64Array(b.width + 1);
+      for (let x = 0; x < b.width; x++) acc[x + 1] = acc[x] + cols[r][x];
+      return { r, h: b.height, span: writingSpan(cols[r], b.height), col: cols[r], acc };
+    })
+    .filter((u) => u.span !== null) as { r: number; h: number; span: [number, number]; col: number[]; acc: Float64Array }[];
   if (!used.length) return fail;
 
   // 書いてある幅の合計と、入力した字の幅の目安の合計から、字の間隔を決める
@@ -103,6 +110,7 @@ export function segment(rows: BinaryImage[], tokens: Token[]): SegmentResult {
     const lo = C.minWidth * e;
     const hi = C.maxWidth * e;
     for (let ri = 0; ri < used.length; ri++) {
+      const acc = used[ri].acc;
       for (let a = rowStart[ri]; a < rowEnd[ri]; a++) {
         const base = dp[k * P + a];
         if (base === Infinity) continue;
@@ -112,7 +120,8 @@ export function segment(rows: BinaryImage[], tokens: Token[]): SegmentResult {
           if (w < lo) continue;
           if (w > hi) break;
           const d = (w - e) / e;
-          const cost = base + d * d + C.cutWeight * nodes[b].cut;
+          const empty = acc[nodes[b].x] - acc[xa] === 0 ? C.emptyPenalty : 0;
+          const cost = base + d * d + C.cutWeight * nodes[b].cut + empty;
           const idx = (k + 1) * P + b;
           if (cost < dp[idx]) {
             dp[idx] = cost;

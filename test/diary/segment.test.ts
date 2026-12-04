@@ -70,3 +70,25 @@ test('mismatch_detected', async () => {
   expect((await run(long, 'きょうは')).seg.ok).toBe(false);
   expect((await run('きょうは', long)).seg.ok).toBe(false);
 });
+
+test('every_box_has_its_own_ink (punctuation not swallowed by the char before)', async () => {
+  // 「は、」で、、が は の範囲に入り、、の範囲が空になっていた
+  const text = 'きょうは、こうえんでともだちとあそびました。とても楽しかったです。';
+  const { page } = writeDiary([null, text, null, null]);
+  const p = simulatePhoto(page, { seed: 9, rotateDeg: 3, perspective: 0.05, light: 0.85, noise: 0.02, outW: 2000, outH: 1500 });
+  const r = await detectEntries(p.rgba, p.width, p.height);
+  if ('error' in r) throw new Error(r.error);
+  const e = r.entries[1].image;
+  const rows = findRows(e).map((row) => rowInk(e, row));
+  const seg = segment(rows, tokenize(text));
+  expect(seg.ok).toBe(true);
+  const empty = seg.boxes
+    .map((b, i) => {
+      let n = 0;
+      const img = rows[b.row];
+      for (let y = 0; y < img.height; y++) for (let x = b.x0; x < b.x1; x++) n += img.data[y * img.width + x];
+      return n === 0 ? `${[...text][i]}#${i}` : null;
+    })
+    .filter(Boolean);
+  expect(empty).toEqual([]);
+});

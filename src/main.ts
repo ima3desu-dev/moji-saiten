@@ -6,6 +6,7 @@ import { listProfiles } from './store/profiles';
 import { createSafeStorage } from './store/storage';
 import type { AppContext, Route } from './ui/app';
 import { captureScreen } from './ui/captureScreen';
+import { diaryScreen } from './ui/diaryScreen';
 import { historyScreen } from './ui/historyScreen';
 import { homeScreen } from './ui/homeScreen';
 import { printScreen } from './ui/printScreen';
@@ -38,9 +39,11 @@ try {
 }
 
 const app = document.getElementById('app')!;
+const glyphs = createBrowserGlyphRenderer('Klee One');
 const ctx: AppContext = {
   kv: createSafeStorage(storage),
-  scorer: createImageCompareScorer(createBrowserGlyphRenderer('Klee One')),
+  scorer: createImageCompareScorer(glyphs),
+  glyphs,
   profileId: null,
   go(route: Route) {
     const screen = render(route);
@@ -62,6 +65,8 @@ function render(route: Route): HTMLElement {
       return captureScreen(ctx);
     case 'result':
       return resultScreen(ctx, route);
+    case 'diary':
+      return diaryScreen(ctx);
     case 'history':
       return historyScreen(ctx);
   }

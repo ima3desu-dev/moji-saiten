@@ -88,7 +88,7 @@ h2 { font-size: 20px; margin: 0 0 8px; }
 
 .set-name { margin: 0; color: var(--muted); font-weight: 700; }
 .total { display: flex; align-items: baseline; justify-content: center; gap: 4px; }
-.total [data-testid='total'] { font-size: 88px; font-weight: 800; line-height: 1; color: var(--primary); }
+.total [data-testid='total'], .total [data-testid='diary-total'] { font-size: 88px; font-weight: 800; line-height: 1; color: var(--primary); }
 .total .unit { font-size: 28px; font-weight: 700; }
 .diff { text-align: center; margin: 0; font-weight: 700; color: var(--good); min-height: 1em; }
 .chars { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -134,3 +134,22 @@ details.group[open] > summary { margin-bottom: 8px; }
 /* リンクをボタンの見た目にしたもの・文中のリンク */
 a.btn { text-decoration: none; }
 a.link { color: var(--primary); font-weight: 700; text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+/* 日記 */
+.entries .entry { display: block; width: 100%; padding: 4px; border: 3px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; }
+.entries .entry[aria-pressed='true'] { border-color: var(--primary); }
+.entries .entry canvas, .entry-result canvas { display: block; width: 100%; height: auto; border-radius: 8px; }
+/* 結果の写真は、字が見える大きさで横にスクロールして見る */
+.entry-result { border-radius: 8px; border: 1px solid var(--line); }
+.entry-result canvas { width: auto; height: 150px; max-width: none; }
+.entry-result { overflow-x: auto; }
+textarea { width: 100%; min-height: 120px; font: inherit; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+.label { font-weight: 700; }
+.metrics { display: flex; flex-direction: column; gap: 8px; }
+.metric { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; }
+.metric .bar { grid-column: 1 / -1; }
+.metric .bar { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--good) calc(var(--v) * 1%), var(--secondary) 0); }
+.advice-line { margin: 0; font-weight: 700; color: var(--warn); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; flex-direction: column; align-items: center; min-width: 40px; padding: 4px 6px; border-radius: 8px; border: 2px solid var(--c); font-family: 'Klee One', serif; font-size: 20px; line-height: 1.2; }
+.chip small { font-family: system-ui, sans-serif; font-size: 13px; font-weight: 700; color: var(--c); min-height: 1em; }
